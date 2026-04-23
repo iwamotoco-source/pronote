@@ -1,0 +1,2499 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" name="viewport"/>
+<title>ProNote</title>
+<link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
+<style>
+*,::before,::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg0:#0d0f14;--bg1:#141820;--bg2:#1a1f2e;--bg3:#1f2535;--bg4:#252d40;
+  --bd:#2a3350;--bdl:#344066;
+  --blue:#4a90d9;--cyan:#00c8e0;--green:#2ecc71;
+  --orange:#f39c12;--red:#e74c3c;--purple:#9b59b6;--gold:#f1c40f;
+  --t1:#e8eaf0;--t2:#98a0b8;--t3:#5a6480;
+  --r4:4px;--r8:8px;--r12:12px;--sh:0 4px 20px rgba(0,0,0,.5);
+  --panel-w:258px;--right-w:320px;--header-h:44px;
+  --toggle-w:18px;
+}
+body.light-theme{
+  --bg0:#eef3fb;--bg1:#ffffff;--bg2:#f7f9fd;--bg3:#edf2fb;--bg4:#dde7f5;
+  --bd:#cdd8ea;--bdl:#b4c4de;--blue:#2d6fdd;--cyan:#148bb8;--green:#1e9b5c;
+  --orange:#d97a10;--red:#d84b4b;--purple:#8458d4;--gold:#d1a108;
+  --t1:#162033;--t2:#4f627f;--t3:#7b8ba5;--sh:0 8px 28px rgba(31,60,112,.12);
+}
+html,body{height:100%;width:100%;background:var(--bg0);color:var(--t1);
+  font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',sans-serif;font-size:13px;overflow:hidden}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bdl);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--blue)}
+
+#app{display:flex;height:100vh;height:100dvh;width:100vw;flex-direction:column;overflow:hidden}
+#topbar{height:var(--header-h);min-height:var(--header-h);background:var(--bg1);border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;gap:6px;padding:0 10px;
+  z-index:1000;flex-shrink:0;position:relative}
+#main-area{display:flex;flex:1;overflow:hidden;position:relative}
+
+.logo{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.logo-img{width:28px;height:28px;border-radius:7px;object-fit:cover}
+.logo h1{font-size:14px;font-weight:800;white-space:nowrap;
+  background:linear-gradient(135deg,var(--cyan),var(--blue));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.tb-sep{width:1px;height:24px;background:var(--bd);flex-shrink:0}
+.tb-btn{display:flex;align-items:center;gap:4px;padding:5px 9px;
+  background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r4);
+  color:var(--t2);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .15s;flex-shrink:0}
+.tb-btn.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tb-btn:hover:not(.active){background:var(--bg4);color:var(--t1)}
+.tb-btn.pin-active{background:var(--orange);color:#fff;border-color:var(--orange)}
+.tb-btn-group{display:flex;border:1px solid var(--bd);border-radius:var(--r4);overflow:hidden}
+.tb-btn-group .tb-btn{border:none;border-radius:0;border-right:1px solid var(--bd)}
+.tb-btn-group .tb-btn:last-child{border-right:none}
+.spacer{flex:1}
+
+#syncStatus{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:600;
+  padding:3px 8px;border-radius:10px;border:1px solid var(--bd);
+  background:var(--bg3);color:var(--t3);flex-shrink:0;transition:all .3s;white-space:nowrap}
+#syncStatus.syncing{color:var(--cyan);border-color:var(--cyan);background:rgba(0,200,224,.08)}
+#syncStatus.synced{color:var(--green);border-color:var(--green);background:rgba(46,204,113,.08)}
+#syncStatus.error{color:var(--red);border-color:var(--red);background:rgba(231,76,60,.08)}
+#syncStatus.offline{color:var(--orange);border-color:var(--orange);background:rgba(243,156,18,.08)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .8s linear infinite}
+
+#stSearchWrap{position:relative;flex-shrink:0;z-index:1001}
+#stSearchInput{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r4);
+  padding:5px 9px 5px 28px;color:var(--t1);font-size:11px;font-family:inherit;
+  outline:none;width:150px;transition:width .2s}
+#stSearchInput:focus{border-color:var(--cyan);width:180px}
+.st-search-icon{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--t3);font-size:11px;pointer-events:none}
+#stDropdown{position:fixed;background:var(--bg2);border:1px solid var(--bdl);
+  border-radius:var(--r8);box-shadow:0 8px 32px rgba(0,0,0,.8);
+  z-index:99999;width:220px;max-height:240px;overflow-y:auto;display:none}
+#stDropdown.show{display:block}
+.st-drop-item{padding:7px 12px;cursor:pointer;font-size:11px;display:flex;align-items:center;gap:7px;transition:background .15s}
+.st-drop-item:hover{background:var(--bg4)}
+.st-drop-line{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+#left-panel-wrap{position:relative;display:flex;flex-shrink:0;}
+#right-panel-wrap{position:relative;display:flex;flex-shrink:0;}
+#left-panel{width:var(--panel-w);background:var(--bg2);border-right:1px solid var(--bd);
+  display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;transition:width .25s ease;}
+#left-panel.collapsed{width:0;border-right:none;overflow:hidden}
+#right-panel{width:var(--right-w);background:var(--bg2);border-left:1px solid var(--bd);
+  display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;transition:width .25s ease;}
+#right-panel.collapsed{width:0;border-left:none;overflow:hidden}
+.panel-toggle-btn{width:var(--toggle-w);background:var(--bg3);border:1px solid var(--bdl);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:9px;
+  transition:all .2s;z-index:400;flex-shrink:0;align-self:stretch;}
+.panel-toggle-btn:hover{background:var(--blue);color:#fff;border-color:var(--blue)}
+#leftToggle{border-left:none;border-radius:0 4px 4px 0}
+#rightToggle{border-right:none;border-radius:4px 0 0 4px}
+
+#left-panel-inner{display:flex;flex-direction:column;overflow:hidden;flex:1;
+  min-width:var(--panel-w);width:var(--panel-w);}
+.view-tabs{display:flex;background:var(--bg1);border-bottom:1px solid var(--bd);flex-shrink:0}
+.view-tab{flex:1;text-align:center;padding:8px 4px;cursor:pointer;color:var(--t3);
+  font-size:12px;font-weight:700;border-bottom:2px solid transparent;transition:all .2s}
+.view-tab.active{color:var(--cyan);border-bottom-color:var(--cyan);background:var(--bg2)}
+.view-tab:hover:not(.active){color:var(--t1);background:var(--bg4)}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 4px;flex-shrink:0}
+.cal-nav .lbl{font-size:13px;font-weight:700}
+.today-btn{font-size:10px;padding:3px 7px;background:var(--bg4);border:1px solid var(--bdl);
+  border-radius:var(--r4);color:var(--cyan);cursor:pointer;transition:all .2s}
+.today-btn:hover{background:var(--blue);color:#fff;border-color:var(--blue)}
+.nav-arrows{display:flex;gap:3px}
+.nav-arrow{width:22px;height:22px;display:flex;align-items:center;justify-content:center;
+  background:var(--bg4);border:1px solid var(--bd);border-radius:var(--r4);cursor:pointer;color:var(--t2);transition:all .2s}
+.nav-arrow:hover{background:var(--blue);color:#fff;border-color:var(--blue)}
+.cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);padding:0 6px;border-bottom:1px solid var(--bd);flex-shrink:0}
+.cal-weekdays span{text-align:center;padding:3px 0;font-size:10px;font-weight:700;color:var(--t3)}
+.cal-weekdays span:first-child{color:#e88}
+.cal-weekdays span:last-child{color:#88c}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);padding:4px 6px;gap:1px;flex-shrink:0}
+.cal-day{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:flex-start;padding-top:3px;border-radius:var(--r4);cursor:pointer;position:relative;transition:background .15s}
+.cal-day:hover{background:var(--bg4)}
+.cal-day.other-month .day-num{color:var(--t3)}
+.day-num{font-size:11px;font-weight:500;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.cal-day.today .day-num{background:var(--blue);color:#fff!important;font-weight:700}
+.cal-day.selected .day-num{background:var(--cyan);color:var(--bg0)!important;font-weight:700}
+.cal-day.sun .day-num{color:#e88}
+.cal-day.sat .day-num{color:#88c}
+.day-dots{display:flex;gap:2px;margin-top:1px;justify-content:center;max-width:26px;flex-wrap:wrap}
+.day-dot{width:4px;height:4px;border-radius:50%}
+#sched-list{flex:1;overflow-y:auto;border-top:1px solid var(--bd);min-height:0}
+.sched-dh{padding:8px 10px 3px;font-size:10px;font-weight:700;color:var(--cyan);
+  position:sticky;top:0;background:var(--bg2);z-index:1;text-transform:uppercase;letter-spacing:.4px}
+.sched-item{display:flex;align-items:flex-start;gap:6px;padding:6px 10px;
+  cursor:pointer;border-left:3px solid transparent;transition:all .15s}
+.sched-item:hover{background:var(--bg4)}
+.si-icon{font-size:10px;margin-top:2px;flex-shrink:0}
+.si-body{flex:1;min-width:0}
+.si-title{font-size:11px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si-sub{font-size:10px;color:var(--t2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si-badge{font-size:9px;padding:1px 5px;border-radius:4px;font-weight:700;white-space:nowrap;flex-shrink:0;margin-top:2px}
+.si-time{font-size:10px;color:var(--t3);white-space:nowrap;margin-top:2px}
+.add-sched-btn{margin:6px 10px;padding:7px;background:transparent;border:1px dashed var(--bdl);
+  border-radius:var(--r8);color:var(--t3);cursor:pointer;font-size:11px;
+  display:flex;align-items:center;justify-content:center;gap:5px;transition:all .2s;flex-shrink:0}
+.add-sched-btn:hover{background:var(--bg4);color:var(--cyan);border-color:var(--cyan)}
+#view-week,#view-day{flex:1;display:none;flex-direction:column;min-height:0;overflow:hidden}
+#view-week.active,#view-day.active{display:flex}
+.week-row{display:flex;border-bottom:1px solid var(--bd);cursor:pointer;transition:background .15s;flex-shrink:0}
+.week-row:hover{background:var(--bg4)}
+.week-row-date{width:50px;padding:8px 5px;font-size:10px;color:var(--t3);flex-shrink:0;
+  border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;gap:1px}
+.wday-num{font-size:12px;font-weight:700}
+.week-row-events{flex:1;padding:5px 7px;min-height:34px}
+.w-ev-item{font-size:10px;padding:2px 6px;border-radius:3px;margin-bottom:2px;
+  display:flex;align-items:center;gap:4px;border-left:2px solid;background:rgba(255,255,255,.04)}
+
+#center-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;min-width:0}
+#map{flex:1;width:100%;background:var(--bg0)}
+.leaflet-tile-pane.dark-mode{filter:brightness(.82) saturate(.85) hue-rotate(5deg)}
+.leaflet-top{z-index:500!important}
+.leaflet-bottom{z-index:500!important}
+.leaflet-control{z-index:500!important}
+.st-label{background:transparent;border:none;box-shadow:none;
+  color:#fff;font-size:9px;font-weight:700;white-space:nowrap;
+  text-shadow:0 0 3px #000,0 0 3px #000,0 0 4px #000;pointer-events:none}
+.leaflet-tooltip.st-label{background:transparent!important;border:none!important;box-shadow:none!important;padding:0!important}
+.leaflet-popup-content-wrapper{background:var(--bg3)!important;color:var(--t1)!important;
+  border:1px solid var(--bdl)!important;border-radius:var(--r8)!important;box-shadow:var(--sh)!important}
+.leaflet-popup-tip{background:var(--bg3)!important}
+.pu-title{font-size:13px;font-weight:700;color:var(--cyan);margin-bottom:4px}
+.pu-line{font-size:10px;font-weight:700;margin-bottom:4px}
+.pu-row{font-size:11px;color:var(--t2);margin:2px 0;display:flex;align-items:center;gap:5px}
+.pu-btn{padding:4px 10px;background:var(--blue);color:#fff;border:none;border-radius:var(--r4);
+  font-size:11px;cursor:pointer;font-family:inherit;margin-right:4px;margin-top:6px;
+  display:inline-flex;align-items:center;gap:4px}
+.pu-btn:hover{background:#3a7bc8}
+.pu-divider{font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;
+  letter-spacing:.4px;margin:8px 0 4px;border-top:1px solid var(--bd);padding-top:6px}
+.st-proj-item{padding:5px 0;border-bottom:1px solid var(--bd);font-size:11px;
+  display:flex;gap:6px;align-items:center;cursor:pointer}
+.st-proj-item:last-child{border-bottom:none}
+.st-proj-item:hover .st-proj-name{color:var(--cyan)}
+.st-proj-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.st-proj-name{flex:1;font-weight:600}
+.st-proj-badge{font-size:9px;padding:1px 5px;border-radius:4px;font-weight:700}
+.map-legend{position:absolute;bottom:28px;left:10px;background:rgba(20,24,32,.92);
+  backdrop-filter:blur(6px);border:1px solid var(--bd);border-radius:var(--r8);padding:8px 12px;z-index:499}
+body.light-theme .map-legend{background:rgba(255,255,255,.92)}
+.map-legend.hidden{display:none!important}
+.map-floating-controls{position:absolute;right:10px;bottom:24px;display:flex;flex-direction:column;gap:8px;z-index:520}
+.map-fab{width:42px;height:42px;border-radius:50%;border:1px solid var(--bdl);background:rgba(20,24,32,.92);color:var(--t1);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--sh);font-size:15px;transition:all .2s}
+body.light-theme .map-fab{background:rgba(255,255,255,.94)}
+.map-fab:hover{transform:translateY(-1px);border-color:var(--blue);color:var(--cyan)}
+.settings-grid{display:grid;grid-template-columns:1fr;gap:10px}
+.setting-card{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r8);padding:10px}
+.setting-card h3{font-size:11px;color:var(--cyan);margin-bottom:6px}
+.setting-kv{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--t2);margin-bottom:4px}
+.setting-kv code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--t1);word-break:break-all}
+.seg-row{display:flex;gap:6px;flex-wrap:wrap}.seg-row .tb-btn{justify-content:center}
+.field-help{font-size:10px;color:var(--t3);margin-top:4px;line-height:1.5}
+#evStampGroup{display:none}
+.setting-note{font-size:10px;color:var(--t3);line-height:1.6;margin-top:6px}
+
+.leg-title{font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.leg-row{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--t2);margin-bottom:2px}
+.leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.leg-line{width:16px;height:3px;flex-shrink:0;border-radius:2px}
+
+#mapDayOverlay{position:absolute;top:10px;right:10px;width:230px;
+  background:rgba(13,15,20,.88);backdrop-filter:blur(8px);
+  border:1px solid var(--bdl);border-radius:var(--r12);
+  z-index:600;overflow:hidden;transition:all .25s;box-shadow:0 8px 32px rgba(0,0,0,.6)}
+#mapDayOverlay.hidden{transform:translateX(250px);opacity:0;pointer-events:none}
+.mdo-hd{display:flex;align-items:center;justify-content:space-between;
+  padding:8px 10px 6px;border-bottom:1px solid var(--bd);background:rgba(26,31,46,.8)}
+.mdo-title{font-size:11px;font-weight:700;color:var(--cyan);display:flex;align-items:center;gap:5px}
+.mdo-nav-btn{width:18px;height:18px;background:var(--bg4);border:1px solid var(--bd);
+  border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:var(--t3);font-size:8px;transition:all .15s}
+.mdo-nav-btn:hover{background:var(--blue);color:#fff;border-color:var(--blue)}
+.mdo-close{width:20px;height:20px;background:var(--bg4);border:1px solid var(--bd);
+  border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:var(--t3);font-size:9px;transition:all .15s;margin-left:4px}
+.mdo-close:hover{background:var(--red);color:#fff;border-color:var(--red)}
+.mdo-body{max-height:320px;overflow-y:auto;padding:6px 8px}
+.mdo-section{margin-bottom:8px}
+.mdo-sec-title{font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;
+  letter-spacing:.5px;margin-bottom:4px;padding-bottom:3px;border-bottom:1px solid var(--bd)}
+.mdo-ev-row{display:flex;align-items:flex-start;gap:5px;padding:4px 3px;
+  border-radius:4px;cursor:pointer;transition:background .15s}
+.mdo-ev-row:hover{background:rgba(255,255,255,.06)}
+.mdo-ev-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.mdo-ev-body{flex:1;min-width:0}
+.mdo-ev-title{font-size:10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mdo-ev-meta{font-size:9px;color:var(--t3);margin-top:1px}
+.mdo-proj-row{display:flex;align-items:center;gap:5px;padding:4px 3px;border-radius:4px;cursor:pointer;transition:background .15s}
+.mdo-proj-row:hover{background:rgba(255,255,255,.06)}
+.mdo-proj-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.mdo-proj-name{font-size:10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.mdo-empty{font-size:10px;color:var(--t3);padding:4px 0;text-align:center}
+.mdo-footer{padding:5px 8px;border-top:1px solid var(--bd);display:flex;gap:4px}
+.mdo-add-btn{flex:1;padding:4px;background:var(--bg3);border:1px dashed var(--bdl);
+  border-radius:var(--r4);color:var(--t3);cursor:pointer;font-size:10px;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;gap:3px;transition:all .2s}
+.mdo-add-btn:hover{background:var(--bg4);color:var(--cyan);border-color:var(--cyan)}
+#btnMapOverlay.active{background:var(--cyan);color:var(--bg0);border-color:var(--cyan)}
+
+#right-panel-inner{display:flex;flex-direction:column;overflow:hidden;flex:1;
+  min-width:var(--right-w);width:var(--right-w);}
+.right-tabs{display:flex;background:var(--bg1);border-bottom:1px solid var(--bd);flex-shrink:0}
+.rt{flex:1;text-align:center;padding:9px 3px;font-size:10px;font-weight:700;
+  cursor:pointer;color:var(--t3);border-bottom:2px solid transparent;transition:all .2s;
+  display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+.rt.active{color:var(--cyan);border-bottom-color:var(--cyan)}
+.rt:hover:not(.active){color:var(--t1);background:var(--bg4)}
+.right-content{flex:1;overflow-y:auto;min-height:0}
+.tab-pane{display:none;padding:8px}
+.tab-pane.active{display:block}
+.search-wrap{position:relative;margin-bottom:8px}
+.search-bar{display:flex;align-items:center;gap:6px;background:var(--bg3);
+  border:1px solid var(--bd);border-radius:var(--r8);padding:6px 9px}
+.search-bar i{color:var(--t3);font-size:11px}
+.search-bar input{flex:1;background:none;border:none;outline:none;color:var(--t1);font-size:12px;font-family:inherit}
+.search-bar input::placeholder{color:var(--t3)}
+.result-count{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--t3);pointer-events:none}
+.filter-row{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
+.chip{padding:3px 9px;font-size:10px;border-radius:10px;border:1px solid var(--bd);
+  background:var(--bg3);color:var(--t2);cursor:pointer;transition:all .2s}
+.chip.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,200,224,.08)}
+.chip:hover:not(.active){border-color:var(--bdl);color:var(--t1)}
+.add-btn{width:100%;padding:8px;margin-bottom:8px;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  color:#fff;border:none;border-radius:var(--r8);font-size:12px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;transition:opacity .2s}
+.add-btn:hover{opacity:.85}
+.sec-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--t3);
+  padding:3px 0 7px;display:flex;align-items:center;justify-content:space-between}
+.today-sched-wrap{background:var(--bg3);border:1px solid var(--bdl);border-radius:var(--r8);padding:8px 10px;margin-bottom:10px}
+.today-sched-hd{font-size:10px;font-weight:700;color:var(--cyan);
+  text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;display:flex;align-items:center;gap:5px}
+.today-ev-row{display:flex;align-items:flex-start;gap:6px;padding:4px 0;
+  border-bottom:1px solid var(--bd);cursor:pointer;transition:background .15s;border-radius:3px}
+.today-ev-row:last-child{border-bottom:none}
+.today-ev-row:hover{background:var(--bg4)}
+.today-ev-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.today-ev-body{flex:1;min-width:0}
+.today-ev-title{font-size:11px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.today-ev-meta{font-size:10px;color:var(--t3);margin-top:1px}
+.pcard{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r8);
+  margin-bottom:7px;overflow:hidden;transition:all .2s;cursor:pointer}
+.pcard:hover{border-color:var(--bdl);transform:translateY(-1px);box-shadow:var(--sh)}
+.pcard-hd{padding:9px 10px 7px;display:flex;align-items:flex-start;gap:7px}
+.pcard-icon{width:28px;height:28px;border-radius:var(--r4);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.pcard-info{flex:1;min-width:0}
+.pcard-name{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard-client{font-size:10px;color:var(--t2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbadge{padding:2px 7px;border-radius:8px;font-size:9px;font-weight:700;flex-shrink:0}
+.pcard-bd{padding:0 10px 9px}
+.pmeta-row{display:flex;gap:10px;margin-bottom:5px;flex-wrap:wrap}
+.pmeta{display:flex;align-items:center;gap:3px;font-size:10px;color:var(--t3)}
+.pmeta span{color:var(--t2)}
+.prog-wrap{margin-top:4px}
+.prog-label{display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-bottom:3px}
+.prog-bg{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;border-radius:2px;transition:width .4s}
+.ptags{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px}
+.ptag{padding:1px 5px;font-size:9px;background:var(--bg4);color:var(--t3);border-radius:3px}
+.pcard-actions{display:flex;gap:5px;margin-top:7px}
+.pcard-btn{flex:1;padding:5px;background:var(--bg4);border:1px solid var(--bd);
+  border-radius:var(--r4);color:var(--t2);font-size:10px;cursor:pointer;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;gap:3px;transition:all .15s}
+.pcard-btn:hover{background:var(--blue);color:#fff;border-color:var(--blue)}
+.phase-list{border-top:1px solid var(--bd);padding:8px 10px;display:none}
+.phase-list.open{display:block}
+.phase-item{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+.phase-item:last-child{border-bottom:none}
+.phase-check{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--bdl);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.phase-check.done{background:var(--green);border-color:var(--green)}
+.phase-check.done::after{content:'✓';font-size:9px;color:#fff}
+.phase-label{font-size:11px;color:var(--t2);flex:1}
+.phase-label.done{text-decoration:line-through;color:var(--t3)}
+.phase-date{font-size:10px;color:var(--t3)}
+.fav-card{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r8);
+  padding:8px 10px;margin-bottom:7px;display:flex;align-items:center;gap:8px;cursor:pointer;transition:all .2s}
+.fav-card:hover{border-color:var(--bdl);background:var(--bg4)}
+.fav-icon{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.fav-name{font-size:12px;font-weight:700}
+.fav-addr{font-size:10px;color:var(--t2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.modal-ov{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);
+  backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .25s}
+.modal-ov.open{opacity:1;pointer-events:all}
+.modal{background:var(--bg2);border:1px solid var(--bdl);border-radius:var(--r12);
+  width:500px;max-width:96vw;max-height:90vh;overflow-y:auto;
+  box-shadow:0 20px 60px rgba(0,0,0,.8);transform:translateY(16px) scale(.97);transition:transform .25s}
+.modal-ov.open .modal{transform:none}
+.modal-hd{padding:14px 16px 10px;border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;background:var(--bg2);z-index:1}
+.modal-hd h2{font-size:14px;font-weight:700;display:flex;align-items:center;gap:7px}
+.modal-hd h2 i{color:var(--cyan)}
+.modal-x{width:26px;height:26px;border-radius:var(--r4);display:flex;align-items:center;
+  justify-content:center;background:var(--bg4);border:1px solid var(--bd);
+  color:var(--t2);cursor:pointer;font-size:13px;transition:all .2s}
+.modal-x:hover{background:var(--red);color:#fff;border-color:var(--red)}
+.modal-bd{padding:14px 16px}
+.modal-ft{padding:10px 16px;border-top:1px solid var(--bd);display:flex;gap:7px;
+  justify-content:flex-end;position:sticky;bottom:0;background:var(--bg2)}
+.fg{margin-bottom:12px}
+.fl{display:block;font-size:10px;font-weight:700;color:var(--t2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px}
+.fc{width:100%;background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r4);
+  padding:7px 9px;color:var(--t1);font-size:12px;font-family:inherit;outline:none;transition:border-color .2s}
+.fc:focus{border-color:var(--blue)}
+.fc option{background:var(--bg3)}
+textarea.fc{resize:vertical;min-height:60px}
+.frow{display:flex;gap:8px}
+.frow .fg{flex:1}
+.btn{padding:7px 16px;border:none;border-radius:var(--r4);font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;font-family:inherit}
+.btn-p{background:var(--blue);color:#fff}.btn-p:hover{background:#3a7bc8}
+.btn-s{background:var(--bg4);color:var(--t2);border:1px solid var(--bd)}.btn-s:hover{color:var(--t1)}
+.btn-d{background:var(--red);color:#fff}.btn-d:hover{background:#c0392b}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatch{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .15s}
+.swatch:hover{transform:scale(1.15)}
+.swatch.sel{border-color:#fff}
+.phase-editor{border:1px solid var(--bd);border-radius:var(--r8);overflow:hidden;margin-top:4px}
+.pe-item{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:1px solid var(--bd);background:var(--bg3)}
+.pe-item:last-child{border-bottom:none}
+.pe-item input[type=text]{flex:1;background:none;border:none;outline:none;color:var(--t1);font-size:11px;font-family:inherit}
+.pe-item input[type=date]{background:none;border:none;outline:none;color:var(--t2);font-size:10px;font-family:inherit;width:95px}
+.pe-del{color:var(--t3);cursor:pointer;font-size:11px;padding:2px 4px;transition:color .15s}
+.pe-del:hover{color:var(--red)}
+.pe-add{width:100%;padding:6px;background:transparent;border:none;color:var(--t3);cursor:pointer;font-size:11px;text-align:center;font-family:inherit;transition:color .15s}
+.pe-add:hover{color:var(--cyan)}
+.map-pick-btn{width:100%;padding:7px;background:var(--bg4);border:1px dashed var(--bdl);
+  border-radius:var(--r4);color:var(--t2);cursor:pointer;font-size:11px;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;gap:5px;transition:all .2s}
+.map-pick-btn:hover,.map-pick-btn.active{background:rgba(0,200,224,.1);color:var(--cyan);border-color:var(--cyan)}
+.picked-coords{font-size:10px;color:var(--cyan);margin-top:4px;min-height:14px}
+.proj-modal-cal-section{border-top:1px solid var(--bd);margin-top:4px;padding-top:12px}
+.proj-modal-cal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:6px;flex-wrap:wrap}
+.proj-modal-cal-title{font-size:12px;font-weight:700;color:var(--cyan);flex:1}
+.pmcal-nav{display:flex;align-items:center;gap:4px}
+.pmcal-lbl{font-size:11px;font-weight:700;min-width:80px;text-align:center}
+.pmcal-view-tabs{display:flex;border:1px solid var(--bd);border-radius:var(--r4);overflow:hidden}
+.pmcal-vtab{padding:3px 8px;font-size:10px;font-weight:700;cursor:pointer;
+  color:var(--t3);background:var(--bg4);border-right:1px solid var(--bd);transition:all .15s}
+.pmcal-vtab:last-child{border-right:none}
+.pmcal-vtab.active{background:var(--blue);color:#fff}
+.pmcal-vtab:hover:not(.active){color:var(--t1)}
+.pmcal-wh{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:2px}
+.pmcal-wh span{text-align:center;font-size:9px;color:var(--t3);font-weight:700;padding:2px 0}
+.pmcal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.pmcal-day{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:flex-start;padding-top:2px;border-radius:3px;cursor:pointer;
+  font-size:10px;color:var(--t2);transition:background .15s;position:relative}
+.pmcal-day:hover{background:var(--bg4)}
+.pmcal-day.today-p .pdn{background:var(--blue);color:#fff;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px}
+.pmcal-day.sel-p .pdn{background:var(--cyan);color:var(--bg0);border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px}
+.pmcal-day.other-m{color:var(--t3)}
+.pmcal-day.has-ev::after{content:'';display:block;width:4px;height:4px;background:var(--orange);border-radius:50%;margin-top:1px}
+.pmcal-week-row{display:flex;border-bottom:1px solid var(--bd);min-height:28px}
+.pmcal-week-date{width:40px;padding:4px 3px;font-size:9px;color:var(--t3);flex-shrink:0;border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;gap:1px}
+.pmcal-week-events{flex:1;padding:2px 5px}
+.pmcal-ev-chip{font-size:10px;padding:2px 5px;border-radius:3px;margin-bottom:2px;
+  display:flex;align-items:center;gap:4px;border-left:2px solid;background:rgba(255,255,255,.04);cursor:pointer}
+.pmcal-ev-chip:hover{background:rgba(255,255,255,.08)}
+.pmcal-ev-list{margin-top:8px}
+.pmcal-ev-card{display:flex;gap:6px;padding:6px 8px;background:var(--bg3);
+  border:1px solid var(--bd);border-radius:var(--r8);margin-bottom:5px;cursor:pointer;transition:all .2s}
+.pmcal-ev-card:hover{border-color:var(--bdl);background:var(--bg4)}
+.pmcal-ev-bar{width:3px;border-radius:2px;flex-shrink:0;align-self:stretch}
+.pmcal-ev-info{flex:1;min-width:0}
+.pmcal-ev-title{font-size:11px;font-weight:600}
+.pmcal-ev-time{font-size:10px;color:var(--t3);margin-top:1px}
+.pmcal-add-btn{width:100%;padding:6px;background:transparent;border:1px dashed var(--bdl);
+  border-radius:var(--r4);color:var(--t3);cursor:pointer;font-size:11px;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;gap:4px;transition:all .2s;margin-top:6px}
+.pmcal-add-btn:hover{background:var(--bg4);color:var(--cyan);border-color:var(--cyan)}
+
+#mob-left-btn,#mob-right-btn{display:none}
+.panel-overlay{display:none}
+
+@media(max-width:1024px){
+  :root{--panel-w:240px;--right-w:290px;--header-h:48px}
+  .tb-btn{padding:6px 8px;font-size:11px}
+  .logo h1{font-size:13px}
+}
+@media(max-width:768px){
+  :root{--panel-w:88vw;--right-w:88vw;--header-h:48px}
+  #left-panel-wrap,#right-panel-wrap{position:fixed;top:0;bottom:0;z-index:800;transition:transform .3s ease;}
+  #left-panel-wrap{left:0;transform:translateX(-100%);width:var(--panel-w)!important}
+  #left-panel-wrap.open{transform:translateX(0)}
+  #right-panel-wrap{right:0;transform:translateX(100%);width:var(--right-w)!important}
+  #right-panel-wrap.open{transform:translateX(0)}
+  #left-panel{width:100%!important;max-height:100vh;overflow-y:auto}
+  #right-panel{width:100%!important;max-height:100vh;overflow-y:auto}
+  #leftToggle,#rightToggle{display:none}
+  #mob-left-btn,#mob-right-btn{display:flex;align-items:center;justify-content:center;
+    width:36px;height:36px;border-radius:var(--r4);background:var(--bg3);border:1px solid var(--bd);
+    color:var(--t2);cursor:pointer;font-size:16px;flex-shrink:0;-webkit-tap-highlight-color:transparent;}
+  .panel-overlay{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:799;opacity:0;pointer-events:none;transition:opacity .3s}
+  .panel-overlay.show{opacity:1;pointer-events:all}
+  #stSearchInput{width:110px;font-size:12px}
+  #stSearchInput:focus{width:140px}
+  #mapDayOverlay{width:calc(100vw - 24px);right:12px;top:8px}
+  .map-legend{display:none}
+  .map-floating-controls{right:8px;bottom:12px}
+  .map-fab{width:38px;height:38px}
+  .modal{width:98vw;max-width:98vw;max-height:94vh;border-radius:var(--r8)}
+  .modal-bd{padding:10px 12px}
+  .modal-ft{padding:8px 12px}
+  .tb-btn span{display:none}
+  #topbar{padding:0 8px;gap:4px}
+  #syncStatus .sync-label{display:none}
+}
+@media(max-width:480px){
+  :root{--header-h:56px}
+  #topbar{padding-top:6px;padding-bottom:6px;min-height:var(--header-h);height:auto}
+  .logo h1{display:none}
+  .tb-sep{display:none}
+  #stSearchInput{width:90px}
+  #stSearchInput:focus{width:120px}
+  .cal-nav .lbl,#dayLabel,#weekLabel{font-size:12px;line-height:1.35;padding-top:2px}
+  .modal{border-radius:var(--r4)}
+}
+@supports(padding-top:env(safe-area-inset-top)){
+  #topbar{padding-top:max(6px,env(safe-area-inset-top));min-height:calc(var(--header-h) + env(safe-area-inset-top));height:auto}
+}
+@supports(padding-bottom:env(safe-area-inset-bottom)){
+  #topbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  #main-area{padding-bottom:env(safe-area-inset-bottom)}
+}
+.tb-btn,.nav-arrow,.today-btn,.cal-day,.pcard,.pcard-btn,.fav-card,.chip,
+.add-btn,.add-sched-btn,.panel-toggle-btn,.mdo-nav-btn,.mdo-close{
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+
+.map-fab-wrap{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:700}
+.map-fab{width:40px;height:40px;border:none;border-radius:999px;background:var(--bg1);color:var(--t1);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;border:1px solid var(--bd);transition:transform .15s,background .15s,color .15s}
+.map-fab:hover{transform:translateY(-1px);background:var(--bg3)}
+.settings-section{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r8);padding:10px;margin-bottom:10px}
+.settings-title{font-size:12px;font-weight:800;color:var(--cyan);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
+.settings-row:first-of-type{border-top:none;padding-top:0}
+.settings-meta{font-size:10px;color:var(--t3);line-height:1.5}
+.settings-json-meta{font-size:10px;color:var(--t3);margin-bottom:6px}
+.settings-json{width:100%;min-height:220px;max-height:42vh;border-radius:var(--r4);border:1px solid var(--bd);background:var(--bg0);color:var(--t2);padding:10px;font-size:11px;line-height:1.45;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow:auto}
+.switch{position:relative;display:inline-flex;width:44px;height:24px;cursor:pointer;flex-shrink:0}
+.switch input{display:none}
+.switch-slider{position:absolute;inset:0;background:var(--bg4);border:1px solid var(--bd);border-radius:999px;transition:all .2s}
+.switch-slider::before{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.switch input:checked + .switch-slider{background:var(--blue);border-color:var(--blue)}
+.switch input:checked + .switch-slider::before{transform:translateX(20px)}
+.addr-hint{margin-top:6px;padding:7px 9px;border-radius:var(--r4);background:var(--bg3);border:1px dashed var(--bd);font-size:10px;color:var(--t3);line-height:1.5}
+.stamp-wrap{display:none;margin-top:8px}
+.stamp-help{font-size:10px;color:var(--t3);margin-bottom:6px}
+.stamp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px}
+.stamp-chip{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 8px;border-radius:999px;border:1px solid var(--bd);background:var(--bg4);font-size:11px;color:var(--t2);cursor:pointer;transition:all .15s;text-align:center}
+.stamp-chip:hover,.stamp-chip.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,200,224,.1)}
+body.light-ui{--bg0:#edf2f7;--bg1:#ffffff;--bg2:#f7fafc;--bg3:#f0f4f8;--bg4:#e2e8f0;--bd:#cbd5e1;--bdl:#94a3b8;--t1:#0f172a;--t2:#334155;--t3:#64748b}
+body.light-ui .logo h1{-webkit-text-fill-color:initial;background:none;color:var(--blue)}
+body.light-ui .leaflet-control-attribution{background:rgba(255,255,255,.75)}
+body.light-ui .map-legend,body.light-ui #mapDayOverlay,body.light-ui .modal{box-shadow:0 8px 30px rgba(15,23,42,.12)}
+@media(max-width:768px){
+  .map-fab-wrap{right:10px;bottom:10px}
+  #topbar{padding:0 6px;gap:3px}
+  .tb-btn-group{min-width:0}
+  .tb-btn-group .tb-btn{padding:6px 7px}
+  #syncStatus{padding:4px 6px}
+  #stSearchWrap{min-width:0;flex:1}
+  #stSearchInput{width:100%;max-width:126px}
+  .cal-nav .lbl,.pmcal-lbl,#todayDateLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .today-sched-hd{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+}
+@media(max-width:480px){
+  #topbar{padding:0 4px;gap:2px}
+  .tb-btn,.tb-btn-group .tb-btn,#mob-left-btn,#mob-right-btn{padding:6px 7px}
+  #syncStatus{min-width:34px;justify-content:center}
+  #stSearchInput{max-width:94px;font-size:11px}
+  .cal-nav{gap:4px}
+  .cal-nav .lbl{font-size:11px}
+  .today-sched-hd{font-size:11px}
+  .map-fab{width:38px;height:38px}
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+<div id="topbar">
+<div class="logo">
+<h1>ProNote</h1>
+</div>
+<div class="tb-sep"></div>
+<button class="tb-btn" id="mob-left-btn" onclick="togglePanel('left')"><i class="fas fa-bars"></i></button>
+<div class="tb-btn-group">
+<button class="tb-btn active" onclick="switchMap('dark',this)"><i class="fas fa-moon"></i> <span>ダーク</span></button>
+<button class="tb-btn" onclick="switchMap('satellite',this)"><i class="fas fa-satellite"></i> <span>航空写真</span></button>
+</div>
+<button class="tb-btn" id="btnAddPin" onclick="toggleAddPin()"><i class="fas fa-map-pin"></i> <span>地点追加</span></button>
+<button class="tb-btn" id="btnFavPin" onclick="toggleFavPin()"><i class="fas fa-star"></i> <span>お気に入り</span></button>
+<button class="tb-btn" id="btnMapOverlay" onclick="toggleMapOverlay()"><i class="fas fa-calendar-day"></i> <span>日次表示</span></button>
+<button class="tb-btn" id="btnSettings" onclick="openSettingsModal()"><i class="fas fa-gear"></i> <span>設定</span></button>
+<div class="spacer"></div>
+<div id="stSearchWrap">
+<i class="fas fa-search st-search-icon"></i>
+<input autocomplete="off" id="stSearchInput" onblur="setTimeout(()=&gt;hideStDropdown(),250)" onfocus="onStSearchFocus()" oninput="onStSearch(this.value)" placeholder="駅名検索…" type="text"/>
+</div>
+<div id="stDropdown"></div>
+<div class="tb-sep"></div>
+<div id="syncStatus" onclick="syncNow()" style="cursor:pointer" title="クリックで今すぐ同期">
+<i class="fas fa-circle-notch" id="syncIcon"></i>
+<span class="sync-label" id="syncLabel">同期中…</span>
+</div>
+<button class="tb-btn" id="mob-right-btn" onclick="togglePanel('right')"><i class="fas fa-list"></i></button>
+</div>
+<div id="main-area">
+<div id="left-panel-wrap">
+<div id="left-panel">
+<div id="left-panel-inner">
+<div class="view-tabs">
+<div class="view-tab active" onclick="switchView('month',this)">月</div>
+<div class="view-tab" onclick="switchView('week',this)">週</div>
+<div class="view-tab" onclick="switchView('day',this)">日</div>
+</div>
+<div id="view-month" style="display:flex;flex-direction:column;flex:1;overflow:hidden;min-height:0">
+<div class="cal-nav">
+<button class="today-btn" onclick="goToday()">今日</button>
+<span class="lbl" id="calLabel"></span>
+<div class="nav-arrows">
+<div class="nav-arrow" onclick="navCal(-1)"><i class="fas fa-chevron-left"></i></div>
+<div class="nav-arrow" onclick="navCal(1)"><i class="fas fa-chevron-right"></i></div>
+</div>
+</div>
+<div class="cal-weekdays"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+<div class="cal-grid" id="calGrid"></div>
+<div id="sched-list"></div>
+</div>
+<div id="view-week" style="display:none;flex-direction:column;flex:1;overflow:hidden;min-height:0">
+<div class="cal-nav">
+<button class="today-btn" onclick="goToday()">今日</button>
+<span class="lbl" id="weekLabel"></span>
+<div class="nav-arrows">
+<div class="nav-arrow" onclick="navWeek(-1)"><i class="fas fa-chevron-left"></i></div>
+<div class="nav-arrow" onclick="navWeek(1)"><i class="fas fa-chevron-right"></i></div>
+</div>
+</div>
+<div id="weekGrid" style="flex:1;overflow-y:auto"></div>
+</div>
+<div id="view-day" style="display:none;flex-direction:column;flex:1;overflow:hidden;min-height:0">
+<div class="cal-nav">
+<button class="today-btn" onclick="goToday()">今日</button>
+<span class="lbl" id="dayLabel"></span>
+<div class="nav-arrows">
+<div class="nav-arrow" onclick="navDay(-1)"><i class="fas fa-chevron-left"></i></div>
+<div class="nav-arrow" onclick="navDay(1)"><i class="fas fa-chevron-right"></i></div>
+</div>
+</div>
+<div id="dayGrid" style="flex:1;overflow-y:auto"></div>
+</div>
+<button class="add-sched-btn" onclick="openEventModal(null)"><i class="fas fa-plus"></i> 予定を追加</button>
+</div>
+</div>
+<button class="panel-toggle-btn" id="leftToggle" onclick="toggleDesktopPanel('left')">
+<i class="fas fa-chevron-left" id="leftToggleIcon"></i>
+</button>
+</div>
+<div id="center-panel">
+<div id="map"></div>
+<div class="map-floating-controls">
+<button class="map-fab" onclick="goToCurrentLocation()" title="現在地へ"><i class="fas fa-location-crosshairs"></i></button>
+<button class="map-fab" onclick="resetMapView()" title="マップをリセット"><i class="fas fa-rotate-left"></i></button>
+</div>
+<div class="map-legend" id="mapLegend">
+<div class="leg-title">凡例</div>
+<div class="leg-row"><div class="leg-line" style="background:#e74c3c"></div>小田原線</div>
+<div class="leg-row"><div class="leg-line" style="background:#2ecc71"></div>江ノ島線</div>
+<div class="leg-row"><div class="leg-line" style="background:#f39c12"></div>多摩線</div>
+<div class="leg-row"><div class="leg-dot" style="background:#2ecc71"></div>施工中</div>
+<div class="leg-row"><div class="leg-dot" style="background:#4a90d9"></div>計画中</div>
+<div class="leg-row"><div class="leg-dot" style="background:#f39c12"></div>一時中断</div>
+<div class="leg-row"><div class="leg-dot" style="background:#e74c3c"></div>緊急対応</div>
+<div class="leg-row"><div class="leg-dot" style="background:#f1c40f"></div>お気に入り</div>
+</div>
+<div class="hidden" id="mapDayOverlay">
+<div class="mdo-hd">
+<div class="mdo-title"><i class="fas fa-calendar-day"></i> <span id="mdoDateLbl"></span></div>
+<div style="display:flex;align-items:center;gap:3px">
+<div class="mdo-nav-btn" onclick="mdoNavDay(-1)"><i class="fas fa-chevron-left"></i></div>
+<div class="mdo-nav-btn" onclick="mdoNavDay(1)"><i class="fas fa-chevron-right"></i></div>
+<div class="mdo-close" onclick="toggleMapOverlay()"><i class="fas fa-times"></i></div>
+</div>
+</div>
+<div class="mdo-body" id="mdoBody"></div>
+<div class="mdo-footer">
+<button class="mdo-add-btn" onclick="openEvModalForMdo()"><i class="fas fa-plus"></i> 予定を追加</button>
+</div>
+</div>
+</div>
+<button class="panel-toggle-btn" id="rightToggle" onclick="toggleDesktopPanel('right')">
+<i class="fas fa-chevron-right" id="rightToggleIcon"></i>
+</button>
+<div id="right-panel-wrap">
+<div id="right-panel">
+<div id="right-panel-inner">
+<div class="right-tabs">
+<div class="rt active" onclick="switchRTab('projects',this)"><i class="fas fa-hard-hat"></i> 案件</div>
+<div class="rt" onclick="switchRTab('favs',this)"><i class="fas fa-star"></i> お気に入り</div>
+</div>
+<div class="right-content">
+<div class="tab-pane active" id="tab-projects">
+<div class="today-sched-wrap">
+<div class="today-sched-hd"><i class="fas fa-calendar-check"></i> 本日の予定 <span id="todayDateLabel"></span></div>
+<div id="todaySchedList"><div style="font-size:10px;color:var(--t3);padding:4px 0">本日の予定はありません</div></div>
+</div>
+<div class="search-wrap">
+<div class="search-bar"><i class="fas fa-search"></i>
+<input oninput="filterProjects(this.value)" placeholder="案件を検索…" type="text"/>
+<span class="result-count" id="projCount"></span>
+</div>
+</div>
+<div class="filter-row" id="projFilters">
+<div class="chip active" onclick="setProjFilter('all',this)">すべて</div>
+<div class="chip" onclick="setProjFilter('active',this)">施工中</div>
+<div class="chip" onclick="setProjFilter('planning',this)">計画中</div>
+<div class="chip" onclick="setProjFilter('urgent',this)">緊急</div>
+<div class="chip" onclick="setProjFilter('done',this)">完了</div>
+</div>
+<button class="add-btn" onclick="openProjectModal(null)"><i class="fas fa-plus"></i> 新規案件登録</button>
+<div id="projList"></div>
+</div>
+<div class="tab-pane" id="tab-favs">
+<button class="map-pick-btn" onclick="toggleFavPin()" style="margin-bottom:8px">
+<i class="fas fa-star"></i> マップから登録
+              </button>
+<div id="favList">登録済み</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- 案件モーダル -->
+<div class="modal-ov" id="projModal">
+<div class="modal">
+<div class="modal-hd">
+<h2><i class="fas fa-hard-hat"></i> <span id="projModalTitle">新規案件登録</span></h2>
+<div class="modal-x" onclick="closeModal('projModal')"><i class="fas fa-times"></i></div>
+</div>
+<div class="modal-bd">
+<div class="fg"><label class="fl">案件名 *</label><input class="fc" id="pName" placeholder="○○工事" type="text"/></div>
+<div class="frow">
+<div class="fg"><label class="fl">発注者 / 施主</label><input class="fc" id="pClient" type="text"/></div>
+<div class="fg"><label class="fl">ステータス</label>
+<select class="fc" id="pStatus">
+<option value="planning">計画中</option><option value="active">施工中</option>
+<option value="hold">一時中断</option><option value="urgent">緊急対応</option><option value="done">完了</option>
+</select>
+</div>
+</div>
+<div class="frow">
+<div class="fg"><label class="fl">工期 開始</label><input class="fc" id="pStart" type="date"/></div>
+<div class="fg"><label class="fl">工期 終了</label><input class="fc" id="pEnd" type="date"/></div>
+</div>
+<div class="fg"><label class="fl">現場住所</label><input class="fc" id="pAddress" type="text"/><div class="addr-hint" id="pAddressHint">住所を入力すると地図上のピン候補を自動取得します。</div></div>
+<div class="frow">
+<div class="fg"><label class="fl">Autodesk URL</label><input class="fc" id="pAutodeskUrl" placeholder="https://..." type="url"/></div>
+<div class="fg"><label class="fl">SPIDER+ URL</label><input class="fc" id="pSpiderUrl" placeholder="https://..." type="url"/></div>
+</div>
+<div class="frow">
+<div class="fg"><label class="fl">担当者</label><input class="fc" id="pManager" type="text"/></div>
+<div class="fg"><label class="fl">最寄り駅（任意）</label><select class="fc" id="pStation"><option value="">— 選択 —</option></select></div>
+</div>
+<div class="fg"><label class="fl">工種タグ（カンマ区切り）</label><input class="fc" id="pTags" placeholder="建築, RC造" type="text"/></div>
+<div class="fg"><label class="fl">備考</label><textarea class="fc" id="pNote" rows="2"></textarea></div>
+<div class="fg">
+<label class="fl">工程フェーズ</label>
+<div class="phase-editor" id="phaseEditor"></div>
+<button class="pe-add" onclick="addPhaseRow()"><i class="fas fa-plus"></i> フェーズを追加</button>
+</div>
+<div class="proj-modal-cal-section" id="projModalCalSection" style="display:none">
+<div class="proj-modal-cal-hd">
+<div class="proj-modal-cal-title"><i class="fas fa-calendar"></i> 現場カレンダー</div>
+<div class="pmcal-nav">
+<div class="nav-arrow" onclick="pmCalNav(-1)"><i class="fas fa-chevron-left"></i></div>
+<span class="pmcal-lbl" id="pmCalLabel"></span>
+<div class="nav-arrow" onclick="pmCalNav(1)"><i class="fas fa-chevron-right"></i></div>
+</div>
+<div class="pmcal-view-tabs">
+<div class="pmcal-vtab active" onclick="pmCalSwitchView('month',this)">月</div>
+<div class="pmcal-vtab" onclick="pmCalSwitchView('week',this)">週</div>
+<div class="pmcal-vtab" onclick="pmCalSwitchView('day',this)">日</div>
+</div>
+</div>
+<div id="pmCalBody"></div>
+<div class="pmcal-ev-list" id="pmCalEvList"></div>
+<button class="pmcal-add-btn" onclick="openEvModalFromProjCal()"><i class="fas fa-plus"></i> この案件に予定を追加</button>
+</div>
+</div>
+<div class="modal-ft">
+<button class="btn btn-d" id="pDelBtn" onclick="delProject()" style="display:none;margin-right:auto"><i class="fas fa-trash"></i> 削除</button>
+<button class="btn btn-s" onclick="closeModal('projModal')">キャンセル</button>
+<button class="btn btn-p" onclick="saveProject()"><i class="fas fa-save"></i> 保存</button>
+</div>
+</div>
+</div>
+<!-- 予定モーダル -->
+<div class="modal-ov" id="evModal">
+<div class="modal">
+<div class="modal-hd">
+<h2><i class="fas fa-calendar-plus"></i> <span id="evModalTitle">予定を追加</span></h2>
+<div class="modal-x" onclick="closeModal('evModal')"><i class="fas fa-times"></i></div>
+</div>
+<div class="modal-bd">
+<div class="fg"><label class="fl">タイトル *</label><input class="fc" id="evTitle" type="text"/><div class="stamp-wrap" id="privStampWrap"><div class="stamp-help">プライベート予定はスタンプをワンタップで先頭に付けられます。</div><div class="stamp-grid" id="privStampGrid"></div></div></div>
+<div class="frow">
+<div class="fg"><label class="fl">日付 *</label><input class="fc" id="evDate" type="date"/></div>
+<div class="fg"><label class="fl">開始時刻</label><input class="fc" id="evTime" type="time"/></div>
+</div>
+<div class="fg"><label class="fl">終了時刻</label><input class="fc" id="evEndTime" type="time"/></div>
+<div class="fg"><label class="fl">種別</label>
+<select class="fc" id="evType" onchange="onEvTypeChange(this.value)">
+<option value="priv">プライベート</option><option value="work">仕事</option>
+<option value="meet">打合せ</option><option value="dead">締切・納期</option>
+</select>
+</div>
+<div class="fg" id="evProjGroup" style="display:none">
+<label class="fl">紐付け案件</label>
+<select class="fc" id="evProjId"><option value="">— なし —</option></select>
+</div>
+<div class="fg" id="evStampGroup">
+<label class="fl">プライベート用スタンプ</label>
+<select class="fc" id="evStamp">
+<option value="">なし</option><option value="🔒">🔒 非公開</option><option value="🏠">🏠 自宅</option><option value="🚗">🚗 移動</option><option value="🏥">🏥 通院</option><option value="🍽️">🍽️ 食事</option><option value="🎉">🎉 イベント</option><option value="✈️">✈️ 旅行</option><option value="🛒">🛒 買い物</option><option value="💤">💤 休養</option><option value="🧸">🧸 家族</option><option value="🎓">🎓 学習</option><option value="🏃">🏃 運動</option><option value="💼">💼 私用</option>
+</select>
+</div>
+<div class="fg">
+<label class="fl">場所</label>
+<input class="fc" id="evPlace" onblur="handleEventPlaceInput(this.value,true)" onchange="handleEventPlaceInput(this.value,true)" placeholder="場所を入力" type="text"/>
+<button class="map-pick-btn" id="evMapPickBtn" onclick="startMapPick()" style="margin-top:6px">
+<i class="fas fa-map-marker-alt"></i> マップから場所を選択
+        </button>
+<div class="picked-coords" id="evPickedCoords"></div>
+<div class="field-help">住所や駅名を入れると自動でピン位置を取得します。駅名だけでも可。</div>
+</div>
+<div class="fg"><label class="fl">Autodesk URL（任意）</label><input class="fc" id="evUrl" type="url"/></div>
+<div class="fg"><label class="fl">SPIDER+ URL（任意）</label><input class="fc" id="evSpiderUrl" type="url"/></div>
+<div class="fg"><label class="fl">カラー</label>
+<div class="swatches">
+<div class="swatch" data-c="#4a90d9" onclick="pickColor(this)" style="background:#4a90d9"></div>
+<div class="swatch" data-c="#2ecc71" onclick="pickColor(this)" style="background:#2ecc71"></div>
+<div class="swatch" data-c="#e74c3c" onclick="pickColor(this)" style="background:#e74c3c"></div>
+<div class="swatch" data-c="#f39c12" onclick="pickColor(this)" style="background:#f39c12"></div>
+<div class="swatch" data-c="#9b59b6" onclick="pickColor(this)" style="background:#9b59b6"></div>
+<div class="swatch" data-c="#f1c40f" onclick="pickColor(this)" style="background:#f1c40f"></div>
+</div>
+</div>
+<div class="fg"><label class="fl">メモ</label><textarea class="fc" id="evNote" rows="2"></textarea></div>
+</div>
+<div class="modal-ft">
+<button class="btn btn-d" id="evDelBtn" onclick="delEvent()" style="display:none;margin-right:auto"><i class="fas fa-trash"></i> 削除</button>
+<button class="btn btn-s" onclick="closeModal('evModal')">キャンセル</button>
+<button class="btn btn-p" onclick="saveEvent()"><i class="fas fa-save"></i> 保存</button>
+</div>
+</div>
+</div>
+<!-- 地点追加モーダル -->
+<div class="modal-ov" id="pinModal">
+<div class="modal">
+<div class="modal-hd">
+<h2><i class="fas fa-map-pin"></i> 地点を追加</h2>
+<div class="modal-x" onclick="closeModal('pinModal');cancelPin()"><i class="fas fa-times"></i></div>
+</div>
+<div class="modal-bd">
+<div class="fg" style="background:var(--bg3);border-radius:var(--r4);padding:8px;font-size:11px;color:var(--cyan)">
+<i class="fas fa-map-marker-alt"></i> <span id="pinLat">緯度: —</span>　<span id="pinLng">経度: —</span>
+</div>
+<div class="fg"><label class="fl">追加種別</label>
+<select class="fc" id="pinType" onchange="onPinTypeChange(this.value)">
+<option value="project">工事案件</option><option value="event">プライベート予定</option>
+</select>
+</div>
+<div id="pinProjFields">
+<div class="fg"><label class="fl">案件名 *</label><input class="fc" id="pinPName" type="text"/></div>
+<div class="frow">
+<div class="fg"><label class="fl">発注者</label><input class="fc" id="pinClient" type="text"/></div>
+<div class="fg"><label class="fl">ステータス</label>
+<select class="fc" id="pinStatus">
+<option value="planning">計画中</option><option value="active">施工中</option>
+<option value="urgent">緊急対応</option><option value="done">完了</option>
+</select>
+</div>
+</div>
+<div class="frow">
+<div class="fg"><label class="fl">工期 開始</label><input class="fc" id="pinStart" type="date"/></div>
+<div class="fg"><label class="fl">工期 終了</label><input class="fc" id="pinEnd" type="date"/></div>
+</div>
+<div class="fg"><label class="fl">担当者</label><input class="fc" id="pinManager" type="text"/></div>
+<div class="fg"><label class="fl">備考</label><textarea class="fc" id="pinNote" rows="2"></textarea></div>
+</div>
+<div id="pinEvFields" style="display:none">
+<div class="fg"><label class="fl">タイトル *</label><input class="fc" id="pinEvTitle" type="text"/></div>
+<div class="frow">
+<div class="fg"><label class="fl">日付 *</label><input class="fc" id="pinEvDate" type="date"/></div>
+<div class="fg"><label class="fl">時刻</label><input class="fc" id="pinEvTime" type="time"/></div>
+</div>
+<div class="fg"><label class="fl">種別</label>
+<select class="fc" id="pinEvType">
+<option value="priv">プライベート</option><option value="work">仕事</option><option value="meet">打合せ</option>
+</select>
+</div>
+<div class="fg"><label class="fl">メモ</label><textarea class="fc" id="pinEvNote" rows="2"></textarea></div>
+</div>
+</div>
+<div class="modal-ft">
+<button class="btn btn-s" onclick="closeModal('pinModal');cancelPin()">キャンセル</button>
+<button class="btn btn-p" onclick="savePinEntry()"><i class="fas fa-save"></i> 保存</button>
+</div>
+</div>
+</div>
+<!-- お気に入りモーダル -->
+<div class="modal-ov" id="favModal">
+<div class="modal">
+<div class="modal-hd">
+<h2><i class="fas fa-star"></i> お気に入りを登録</h2>
+<div class="modal-x" onclick="closeModal('favModal');cancelFav()"><i class="fas fa-times"></i></div>
+</div>
+<div class="modal-bd">
+<div class="fg" style="background:var(--bg3);border-radius:var(--r4);padding:8px;font-size:11px;color:var(--cyan)">
+<i class="fas fa-map-marker-alt"></i> <span id="favLat">緯度: —</span>　<span id="favLng">経度: —</span>
+</div>
+<div class="fg"><label class="fl">名前 *</label><input class="fc" id="favName" type="text"/></div>
+<div class="fg"><label class="fl">住所・メモ</label><input class="fc" id="favAddr" type="text"/></div>
+<div class="fg"><label class="fl">アイコン</label>
+<div class="swatches">
+<div class="swatch sel" data-icon="🏠" onclick="pickFavIcon(this)" style="font-size:16px;background:var(--bg4);display:flex;align-items:center;justify-content:center;width:30px;height:30px">🏠</div>
+<div class="swatch" data-icon="💼" onclick="pickFavIcon(this)" style="font-size:16px;background:var(--bg4);display:flex;align-items:center;justify-content:center;width:30px;height:30px">💼</div>
+<div class="swatch" data-icon="🏗️" onclick="pickFavIcon(this)" style="font-size:16px;background:var(--bg4);display:flex;align-items:center;justify-content:center;width:30px;height:30px">🏗️</div>
+<div class="swatch" data-icon="🍽️" onclick="pickFavIcon(this)" style="font-size:16px;background:var(--bg4);display:flex;align-items:center;justify-content:center;width:30px;height:30px">🍽️</div>
+<div class="swatch" data-icon="⭐" onclick="pickFavIcon(this)" style="font-size:16px;background:var(--bg4);display:flex;align-items:center;justify-content:center;width:30px;height:30px">⭐</div>
+<div class="swatch" data-icon="📍" onclick="pickFavIcon(this)" style="font-size:16px;background:var(--bg4);display:flex;align-items:center;justify-content:center;width:30px;height:30px">📍</div>
+</div>
+</div>
+</div>
+<div class="modal-ft">
+<button class="btn btn-s" onclick="closeModal('favModal');cancelFav()">キャンセル</button>
+<button class="btn btn-p" onclick="saveFav()"><i class="fas fa-save"></i> 登録</button>
+</div>
+</div>
+</div>
+<div class="modal-ov" id="settingsModalLegacy">
+<div class="modal" style="width:460px">
+<div class="modal-hd">
+<h2><i class="fas fa-gear"></i> 表示設定</h2>
+<div class="modal-x" onclick="closeModal('settingsModalLegacy')"><i class="fas fa-times"></i></div>
+</div>
+<div class="modal-bd">
+<div class="settings-grid">
+<div class="setting-card">
+<h3>JSONBin 同期情報</h3>
+<div class="setting-kv"><span>BIN ID</span><code id="settingsBinId"></code></div>
+<div class="setting-kv"><span>Secret Key</span><code id="settingsBinKey"></code></div>
+<div class="setting-note">表示のみです。フロントに秘匿鍵を置く運用は安全ではないため、本番ではサーバー経由推奨です。</div>
+</div>
+<div class="setting-card">
+<h3>テーマ</h3>
+<div class="seg-row">
+<button class="tb-btn" id="themeDarkBtn" onclick="setThemeMode('dark')"><i class="fas fa-moon"></i><span>ダーク</span></button>
+<button class="tb-btn" id="themeLightBtn" onclick="setThemeMode('light')"><i class="fas fa-sun"></i><span>ライト</span></button>
+</div>
+</div>
+<div class="setting-card">
+<h3>地図表示</h3>
+<div class="seg-row">
+<button class="tb-btn" id="legendOnBtn" onclick="setLegendVisible(true)"><i class="fas fa-eye"></i><span>凡例ON</span></button>
+<button class="tb-btn" id="legendOffBtn" onclick="setLegendVisible(false)"><i class="fas fa-eye-slash"></i><span>凡例OFF</span></button>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-ft">
+<button class="btn btn-s" onclick="closeModal('settingsModalLegacy')">閉じる</button>
+</div>
+</div>
+</div>
+<!-- 設定モーダル -->
+<div class="modal-ov" id="settingsModal">
+<div class="modal">
+<div class="modal-hd">
+<h2><i class="fas fa-gear"></i> 設定</h2>
+<div class="modal-x" onclick="closeModal('settingsModal')"><i class="fas fa-times"></i></div>
+</div>
+<div class="modal-bd">
+<div class="settings-section">
+<div class="settings-title"><i class="fas fa-sliders"></i> 画面表示</div>
+<div class="settings-row">
+<div>
+<div style="font-size:12px;font-weight:700">ライトモード</div>
+<div class="settings-meta">UI 全体の配色を切り替えます。</div>
+</div>
+<label class="switch"><input id="uiThemeToggle" onchange="toggleUiTheme(this.checked)" type="checkbox"/><span class="switch-slider"></span></label>
+</div>
+<div class="settings-row">
+<div>
+<div style="font-size:12px;font-weight:700">凡例を表示</div>
+<div class="settings-meta">駅路線とステータス凡例を地図上に表示します。</div>
+</div>
+<label class="switch"><input id="legendToggle" onchange="toggleLegendVisibility(this.checked)" type="checkbox"/><span class="switch-slider"></span></label>
+</div>
+</div>
+<div class="settings-section">
+<div class="settings-title"><i class="fas fa-cloud"></i> JSONBin データ</div>
+<div class="settings-json-meta" id="jsonDataMeta">JSONBin と同期している現在データを表示します。</div>
+<pre class="settings-json" id="jsonDataView">読み込み中…</pre>
+</div>
+</div>
+<div class="modal-ft">
+<button class="btn btn-s" onclick="syncNow().then(()=&gt;refreshJsonData())"><i class="fas fa-rotate"></i> 最新化</button>
+<button class="btn btn-p" onclick="closeModal('settingsModal')">閉じる</button>
+</div>
+</div>
+</div>
+<div class="panel-overlay" id="panelOverlay" onclick="closeAllPanels()"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ═══════════════════════════════════════════════
+   ★ JSONBin 同期設定
+═══════════════════════════════════════════════ */
+const JSONBIN_KEY = '$2a$10$8Ers3/WC.l4ECJdNr/jJeu2/GdiJusz9IaQT9Pq6INJvwH3JcPb1q';
+const JSONBIN_BIN = '69e083a936566621a8bbabff';
+const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN}`;
+const DEFAULT_MAP_CENTER = [35.52,139.46];
+const DEFAULT_MAP_ZOOM = 10;
+let themeMode = localStorage.getItem('pronote2Theme') || 'dark';
+let legendVisible = localStorage.getItem('pronote2Legend') !== '0';
+let currentLocationMarker = null, currentAccuracyCircle = null, currentLocation = null;
+const PRIVATE_STAMPS = ['', '🔒','🏠','🚗','🏥','🍽️','🎉','✈️','🛒','💤','🧸','🎓','🏃','💼'];
+
+let syncTimer = null;
+let isSyncing = false;
+let lastSyncedJson = '';
+
+function setSyncStatus(state, text) {
+  const el = document.getElementById('syncStatus');
+  const icon = document.getElementById('syncIcon');
+  const label = document.getElementById('syncLabel');
+  el.className = state;
+  label.textContent = text;
+  if (state === 'syncing') icon.className = 'fas fa-circle-notch spin';
+  else if (state === 'synced') icon.className = 'fas fa-check-circle';
+  else if (state === 'error') icon.className = 'fas fa-exclamation-circle';
+  else if (state === 'offline') icon.className = 'fas fa-wifi';
+  else icon.className = 'fas fa-circle-notch';
+}
+
+async function loadFromCloud() {
+  setSyncStatus('syncing', '読込中…');
+  try {
+    const res = await fetch(JSONBIN_URL + '/latest', { headers: { 'X-Master-Key': JSONBIN_KEY } });
+    if (!res.ok) throw new Error('fetch failed');
+    const json = await res.json();
+    const cloud = json.record;
+    D = Object.assign(D, cloud);
+    normalizeData();
+    lastSyncedJson = JSON.stringify(D);
+    localStorage.setItem('pronote2', JSON.stringify(D));
+    setSyncStatus('synced', '同期済み');
+    refreshJsonData();
+    return true;
+  } catch (e) {
+    console.warn('loadFromCloud error:', e);
+    setSyncStatus('offline', 'オフライン');
+    return false;
+  }
+}
+
+async function saveToCloud() {
+  if (isSyncing) return;
+  const currentJson = JSON.stringify(D);
+  if (currentJson === lastSyncedJson) return;
+  isSyncing = true;
+  setSyncStatus('syncing', '保存中…');
+  try {
+    const res = await fetch(JSONBIN_URL, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Master-Key': JSONBIN_KEY },
+      body: currentJson
+    });
+    if (!res.ok) throw new Error('save failed');
+    lastSyncedJson = currentJson;
+    setSyncStatus('synced', '同期済み');
+    refreshJsonData();
+  } catch (e) {
+    console.warn('saveToCloud error:', e);
+    setSyncStatus('error', '同期失敗');
+  } finally {
+    isSyncing = false;
+  }
+}
+
+function scheduleSync() {
+  localStorage.setItem('pronote2', JSON.stringify(D));
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => saveToCloud(), 1500);
+}
+
+async function syncNow() {
+  clearTimeout(syncTimer);
+  await saveToCloud();
+}
+
+/* ═══════════════════════════════════════════════
+   ★ 駅停車種別データ
+═══════════════════════════════════════════════ */
+const STATION_STOPS = {
+  '新宿':         {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:true,  kakueki:true},
+  '南新宿':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '参宮橋':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '代々木八幡':   {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '代々木上原':   {tokkyuu:false, kaisoku:true,  kyuukou:true,  junkyuu:true,  kakueki:true},
+  '東北沢':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '下北沢':       {tokkyuu:false, kaisoku:true,  kyuukou:true,  junkyuu:true,  kakueki:true},
+  '世田谷代田':   {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '梅ヶ丘':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '豪徳寺':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '経堂':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:true,  kakueki:true},
+  '千歳船橋':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '祖師ヶ谷大蔵': {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '成城学園前':   {tokkyuu:false, kaisoku:true,  kyuukou:true,  junkyuu:true,  kakueki:true},
+  '喜多見':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '狛江':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '和泉多摩川':   {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '登戸':         {tokkyuu:false, kaisoku:true,  kyuukou:true,  junkyuu:true,  kakueki:true},
+  '向ヶ丘遊園':   {tokkyuu:false, kaisoku:false, kyuukou:true,  junkyuu:true,  kakueki:true},
+  '生田':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '読売ランド前': {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '百合ヶ丘':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '新百合ヶ丘':   {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '柿生':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '鶴川':         {tokkyuu:false, kaisoku:false, kyuukou:true,  junkyuu:false, kakueki:true},
+  '玉川学園前':   {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '町田':         {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '小田急相模原': {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '相模大野':     {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '相武台前':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '座間':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '海老名':       {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '厚木':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '本厚木':       {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '愛甲石田':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '伊勢原':       {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '鶴巻温泉':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '東海大学前':   {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '秦野':         {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '渋沢':         {tokkyuu:false, kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '新松田':       {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '開成':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '栢山':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '富水':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '螢田':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '足柄':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '小田原':       {tokkyuu:true,  kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '大和':         {tokkyuu:false, kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '中央林間':     {tokkyuu:false, kaisoku:true,  kyuukou:false, junkyuu:false, kakueki:true},
+  '東林間':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '南林間':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '鶴間':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '高座渋谷':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '桜ヶ丘':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '長後':         {tokkyuu:false, kaisoku:false, kyuukou:true,  junkyuu:false, kakueki:true},
+  '湘南台':       {tokkyuu:false, kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '六会日大前':   {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '善行':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '藤沢本町':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '藤沢':         {tokkyuu:false, kaisoku:true,  kyuukou:true,  junkyuu:false, kakueki:true},
+  '本鵠沼':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '鵠沼海岸':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '片瀬江ノ島':   {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '小田急永山':   {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '小田急多摩センター':{tokkyuu:true, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '唐木田':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  'はるひ野':     {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '黒川':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '栗平':         {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+  '五月台':       {tokkyuu:false, kaisoku:false, kyuukou:false, junkyuu:false, kakueki:true},
+};
+
+/* ═══════════════════════════════════════════════
+   ★ EMBEDDED GEO DATA
+═══════════════════════════════════════════════ */
+const EMBEDDED_SECTIONS = [{"line":"江ノ島線","coords":[[35.52066,139.43876],[35.52251,139.43774],[35.52464,139.4366],[35.52606,139.4358]]},{"line":"江ノ島線","coords":[[35.47064,139.46107],[35.47071,139.46103],[35.4711,139.46081],[35.47183,139.46042],[35.47328,139.45968],[35.4742,139.4592],[35.47426,139.45917],[35.47504,139.45877],[35.47633,139.4581],[35.4778,139.45732],[35.47953,139.45641],[35.48041,139.45595],[35.48093,139.45568],[35.48144,139.45542],[35.48249,139.45487],[35.48301,139.45459],[35.48383,139.45416],[35.48539,139.45335],[35.48548,139.4533],[35.48743,139.45227],[35.48865,139.45165],[35.48991,139.45098]]},{"line":"江ノ島線","coords":[[35.43159,139.4647],[35.43067,139.46474],[35.4292,139.46484],[35.42875,139.46487],[35.42785,139.46494],[35.42759,139.46496],[35.42623,139.46504],[35.42542,139.4651],[35.42465,139.46516],[35.42446,139.46518],[35.42344,139.46525],[35.42261,139.46531],[35.42123,139.46542],[35.41993,139.46549],[35.41958,139.46551],[35.41729,139.46567],[35.41676,139.4657],[35.41638,139.46569],[35.41481,139.46559],[35.4128,139.46538]]},{"line":"江ノ島線","coords":[[35.43159,139.4647],[35.4327,139.46472]]},{"line":"江ノ島線","coords":[[35.4117,139.46527],[35.41017,139.46516],[35.40757,139.46497],[35.40715,139.46494],[35.40623,139.46487],[35.40506,139.46477],[35.40415,139.46469],[35.40324,139.46463],[35.403,139.46463],[35.40246,139.46466],[35.40216,139.4647],[35.40188,139.46474],[35.40176,139.46476],[35.40154,139.46481],[35.40083,139.46505],[35.39811,139.46597],[35.39744,139.46618],[35.39701,139.46632]]},{"line":"江ノ島線","coords":[[35.49123,139.4503],[35.49167,139.45007],[35.49319,139.44926],[35.49397,139.44886],[35.49499,139.44832]]},{"line":"江ノ島線","coords":[[35.33816,139.48284],[35.33825,139.48327],[35.33838,139.48385],[35.33845,139.48426],[35.33849,139.48455],[35.33852,139.4849],[35.33855,139.48575],[35.33858,139.4864]]},{"line":"江ノ島線","coords":[[35.48991,139.45098],[35.49123,139.4503]]},{"line":"江ノ島線","coords":[[35.4327,139.46472],[35.43387,139.46479],[35.43535,139.46488],[35.43626,139.46494],[35.43659,139.46496],[35.43693,139.46498],[35.43838,139.46506],[35.43845,139.46507],[35.43996,139.46515],[35.44099,139.4652],[35.44151,139.46523],[35.44289,139.46531],[35.44482,139.46544],[35.4457,139.46548],[35.44783,139.46558],[35.4484,139.46561],[35.45,139.4657]]},{"line":"江ノ島線","coords":[[35.52606,139.4358],[35.52636,139.43573],[35.52668,139.43565],[35.52723,139.43555],[35.52763,139.43551],[35.52803,139.43551],[35.52844,139.43556],[35.52882,139.43563],[35.52913,139.43573],[35.52947,139.43587],[35.52975,139.436],[35.53008,139.43621],[35.53034,139.43638],[35.53111,139.43698]]},{"line":"江ノ島線","coords":[[35.50738,139.44412],[35.50863,139.44408]]},{"line":"江ノ島線","coords":[[35.30887,139.4835],[35.30975,139.48235]]},{"line":"江ノ島線","coords":[[35.36293,139.47324],[35.36225,139.47329]]},{"line":"江ノ島線","coords":[[35.34788,139.47602],[35.34775,139.47609],[35.34753,139.47622],[35.34733,139.47635],[35.34705,139.47654],[35.34664,139.47678],[35.34645,139.47688],[35.34566,139.47736],[35.34541,139.47749],[35.34519,139.47759],[35.34476,139.47775],[35.34453,139.47782],[35.34372,139.47802],[35.34297,139.47817],[35.34271,139.47823],[35.34218,139.47835],[35.34201,139.47838],[35.34182,139.47842],[35.34085,139.47866],[35.34047,139.47875],[35.33987,139.47889],[35.33975,139.47892],[35.33963,139.47897],[35.33953,139.47906],[35.33937,139.47922],[35.3392,139.47943],[35.33904,139.47964],[35.33868,139.48029],[35.33833,139.48093],[35.33823,139.48113],[35.33817,139.48131],[35.33813,139.48149],[35.3381,139.48169],[35.33809,139.48184],[35.33809,139.48207],[35.33811,139.48254],[35.33816,139.48284]]},{"line":"江ノ島線","coords":[[35.30975,139.48235],[35.31029,139.48166],[35.3108,139.48101],[35.31106,139.48071],[35.31138,139.4804],[35.31166,139.48014],[35.31293,139.47918],[35.31364,139.47865],[35.31393,139.47843],[35.31461,139.47792],[35.31489,139.47767],[35.31519,139.47734],[35.31549,139.47697],[35.31576,139.47659],[35.31636,139.47574],[35.31669,139.47526],[35.31722,139.47453],[35.31744,139.47421],[35.31775,139.47379],[35.31816,139.47334],[35.31854,139.47295],[35.31902,139.4725],[35.31943,139.47215],[35.31981,139.47185],[35.3204,139.47144]]},{"line":"江ノ島線","coords":[[35.34854,139.47566],[35.34788,139.47602]]},{"line":"江ノ島線","coords":[[35.45106,139.46578],[35.45217,139.46585],[35.45231,139.46586],[35.45393,139.46595],[35.45569,139.46604],[35.45583,139.46605],[35.45702,139.46611],[35.45899,139.46622],[35.45938,139.46624],[35.45978,139.46621],[35.46001,139.4662],[35.46004,139.4662],[35.46023,139.46616],[35.46034,139.46614],[35.46064,139.46607],[35.46094,139.46596],[35.46123,139.46584],[35.46147,139.46576],[35.46174,139.46562],[35.46253,139.46522],[35.46414,139.46441],[35.46546,139.46374],[35.46725,139.46281],[35.4684,139.46221],[35.46895,139.46193]]},{"line":"江ノ島線","coords":[[35.38412,139.47061],[35.3834,139.47083]]},{"line":"江ノ島線","coords":[[35.39608,139.46662],[35.39541,139.46685],[35.39351,139.46747],[35.39288,139.46768],[35.3927,139.46775],[35.39173,139.46807],[35.39016,139.46861],[35.38836,139.46916],[35.38658,139.46979],[35.38643,139.46984],[35.38627,139.4699],[35.38546,139.47016],[35.38412,139.47061]]},{"line":"江ノ島線","coords":[[35.46895,139.46193],[35.46972,139.46153],[35.47007,139.46135],[35.47064,139.46107]]},{"line":"江ノ島線","coords":[[35.3211,139.471],[35.32129,139.47089],[35.32176,139.47057],[35.32244,139.47019],[35.32279,139.47005],[35.32302,139.46999],[35.32318,139.46996],[35.32344,139.46992],[35.32372,139.46989],[35.32421,139.46989],[35.32469,139.46997],[35.32516,139.47013],[35.32571,139.47038],[35.32615,139.47065],[35.32653,139.47091],[35.327,139.47132],[35.32716,139.47147],[35.32783,139.47213],[35.32886,139.47314],[35.33073,139.47497]]},{"line":"江ノ島線","coords":[[35.51938,139.43948],[35.5202,139.43902],[35.52053,139.43884],[35.52066,139.43876]]},{"line":"江ノ島線","coords":[[35.50863,139.44408],[35.50981,139.44401],[35.5105,139.44394],[35.51084,139.44389],[35.51113,139.44381],[35.51145,139.4437],[35.51183,139.44355],[35.51259,139.44314],[35.51345,139.44268],[35.51552,139.44155],[35.51721,139.44062],[35.51938,139.43948]]},{"line":"江ノ島線","coords":[[35.45,139.4657],[35.45106,139.46578]]},{"line":"江ノ島線","coords":[[35.33134,139.47561],[35.33073,139.47497]]},{"line":"江ノ島線","coords":[[35.49621,139.44769],[35.49752,139.44703],[35.4993,139.4461],[35.50059,139.44543],[35.50107,139.44516],[35.50187,139.44472],[35.50258,139.44445],[35.50298,139.44431],[35.50325,139.44426],[35.5036,139.44425],[35.50419,139.44419],[35.50461,139.44417],[35.5054,139.44416],[35.50738,139.44412]]},{"line":"江ノ島線","coords":[[35.3204,139.47144],[35.3211,139.471]]},{"line":"江ノ島線","coords":[[35.33858,139.4864],[35.33861,139.48784]]},{"line":"江ノ島線","coords":[[35.33134,139.47561],[35.33259,139.47681],[35.3337,139.47788],[35.33527,139.47941],[35.33637,139.48046],[35.33661,139.48072],[35.33704,139.48118],[35.33754,139.48178],[35.33773,139.48205],[35.33791,139.48233],[35.33804,139.48256],[35.33816,139.48284]]},{"line":"江ノ島線","coords":[[35.4128,139.46538],[35.4117,139.46527]]},{"line":"江ノ島線","coords":[[35.36225,139.47329],[35.361,139.4734],[35.3594,139.47358],[35.35854,139.47366],[35.35732,139.47375],[35.35631,139.47382],[35.35453,139.47394],[35.35249,139.47413],[35.35195,139.47422],[35.35151,139.47429],[35.35111,139.4744],[35.35074,139.47451],[35.3504,139.47467],[35.34983,139.47492],[35.34951,139.47508],[35.34926,139.47523],[35.34854,139.47566]]},{"line":"江ノ島線","coords":[[35.53329,139.43879],[35.53111,139.43698]]},{"line":"江ノ島線","coords":[[35.53111,139.43698],[35.53057,139.43614],[35.53034,139.43576],[35.53014,139.43546],[35.53,139.43526],[35.52985,139.43512],[35.52966,139.43499],[35.52931,139.43487],[35.5289,139.43476],[35.52879,139.43474],[35.52869,139.43474],[35.52847,139.43474],[35.52822,139.43476],[35.52798,139.43481],[35.52783,139.43487],[35.5276,139.43498],[35.52737,139.43511],[35.52668,139.43548],[35.52606,139.4358]]},{"line":"江ノ島線","coords":[[35.49499,139.44832],[35.49621,139.44769]]},{"line":"江ノ島線","coords":[[35.39701,139.46632],[35.39608,139.46662]]},{"line":"江ノ島線","coords":[[35.3834,139.47083],[35.38235,139.47121],[35.38228,139.47124],[35.38061,139.47179],[35.37913,139.47224],[35.37808,139.47261],[35.37771,139.4727],[35.37705,139.47278],[35.37635,139.47283],[35.37471,139.47286],[35.37349,139.47287],[35.37209,139.47289],[35.36799,139.47289],[35.36653,139.47293],[35.36448,139.47309],[35.36423,139.47312],[35.36293,139.47324]]},{"line":"小田原線","coords":[[35.68316,139.69817],[35.68372,139.69885],[35.68395,139.69913]]},{"line":"小田原線","coords":[[35.69047,139.69964],[35.68991,139.69969],[35.68939,139.69978],[35.68891,139.69993],[35.68859,139.70003],[35.68823,139.70014],[35.68788,139.70028],[35.687,139.70064],[35.68672,139.70074],[35.68636,139.70084],[35.686,139.70086],[35.68568,139.70079],[35.68536,139.70064],[35.685,139.70038],[35.68463,139.70001],[35.68395,139.69913]]},{"line":"小田原線","coords":[[35.66095,139.66667],[35.66194,139.66802]]},{"line":"小田原線","coords":[[35.67908,139.69388],[35.68015,139.69465],[35.68067,139.69509],[35.68093,139.69537],[35.68197,139.69665],[35.6822,139.69694],[35.68316,139.69817]]},{"line":"小田原線","coords":[[35.66945,139.68843],[35.66951,139.68867],[35.66957,139.68883],[35.6697,139.68908],[35.66981,139.68927],[35.6699,139.68939],[35.67007,139.68964]]},{"line":"小田原線","coords":[[35.6658,139.67354],[35.66581,139.67355],[35.66624,139.67422],[35.66654,139.67483],[35.66678,139.67534],[35.66765,139.67708],[35.66845,139.67869],[35.66849,139.67877]]},{"line":"小田原線","coords":[[35.67813,139.69329],[35.67908,139.69388]]},{"line":"小田原線","coords":[[35.66945,139.68843],[35.6694,139.68807],[35.66942,139.68794],[35.66944,139.68781],[35.66955,139.68713],[35.66963,139.68657],[35.6697,139.68606]]},{"line":"小田原線","coords":[[35.67007,139.68964],[35.67056,139.69],[35.67084,139.69014],[35.67116,139.69024],[35.67187,139.69042],[35.67242,139.69057],[35.67314,139.69077],[35.67356,139.69091],[35.674,139.69108],[35.67443,139.69125],[35.6749,139.69149],[35.67538,139.69173],[35.67584,139.69196],[35.67647,139.69231],[35.67735,139.69283],[35.67777,139.69307],[35.67813,139.69329]]},{"line":"小田原線","coords":[[35.69189,139.69971],[35.69136,139.69965],[35.69047,139.69964]]},{"line":"小田原線","coords":[[35.66194,139.66802],[35.66508,139.67254]]},{"line":"小田原線","coords":[[35.66508,139.67254],[35.6658,139.67354]]},{"line":"小田原線","coords":[[35.66954,139.681],[35.66957,139.68107],[35.6699,139.68202],[35.66999,139.68228],[35.67008,139.68262],[35.67015,139.68298],[35.67021,139.68332],[35.67022,139.68365],[35.67022,139.68394],[35.67019,139.68417],[35.67012,139.68449],[35.66998,139.6851],[35.6699,139.68541],[35.66971,139.68603],[35.6697,139.68606]]},{"line":"小田原線","coords":[[35.66849,139.67877],[35.6687,139.67922],[35.66886,139.67954],[35.66954,139.681]]},{"line":"小田原線","coords":[[35.65151,139.63778],[35.65149,139.63772],[35.65136,139.63726],[35.65087,139.63557]]},{"line":"小田原線","coords":[[35.65624,139.65434],[35.65783,139.65969],[35.65799,139.66024],[35.65814,139.66076]]},{"line":"小田原線","coords":[[35.65814,139.66076],[35.65857,139.66244]]},{"line":"小田原線","coords":[[35.65411,139.6481],[35.65414,139.64816],[35.65471,139.64939],[35.65488,139.64978],[35.65503,139.65016],[35.65523,139.65084],[35.65577,139.65267],[35.6558,139.65276]]},{"line":"小田原線","coords":[[35.65624,139.65434],[35.6558,139.65276]]},{"line":"小田原線","coords":[[35.65087,139.63557],[35.65084,139.63549],[35.64792,139.62538],[35.64791,139.62533]]},{"line":"小田原線","coords":[[35.65857,139.66244],[35.65903,139.6638],[35.65984,139.66504],[35.66095,139.66667]]},{"line":"小田原線","coords":[[35.64791,139.62533],[35.64744,139.62373]]},{"line":"小田原線","coords":[[35.65411,139.6481],[35.65397,139.64781],[35.65384,139.64748],[35.6537,139.64706],[35.65362,139.64681],[35.65358,139.64666],[35.65355,139.64656],[35.65352,139.64642],[35.65344,139.64607]]},{"line":"小田原線","coords":[[35.65151,139.63778],[35.65153,139.63785],[35.65172,139.6385],[35.65174,139.63858],[35.65192,139.63925],[35.65216,139.64029],[35.65249,139.64173],[35.6527,139.64262],[35.65282,139.64322],[35.65329,139.64542],[35.65342,139.64598],[35.65344,139.64607]]},{"line":"小田原線","coords":[[35.60866,139.51514],[35.60939,139.51702]]},{"line":"小田原線","coords":[[35.6268,139.57331],[35.62803,139.57413]]},{"line":"小田原線","coords":[[35.62136,139.56975],[35.62148,139.56983],[35.62269,139.57062],[35.62415,139.57158],[35.62416,139.57159],[35.62551,139.57247],[35.6268,139.57331]]},{"line":"小田原線","coords":[[35.5829,139.48078],[35.58266,139.47983],[35.58243,139.47901],[35.58229,139.47865],[35.58215,139.47831],[35.582,139.478],[35.5818,139.47761],[35.58166,139.47734],[35.58154,139.47718],[35.58126,139.47686],[35.58087,139.4764],[35.58075,139.47628],[35.58067,139.4762],[35.58056,139.4761],[35.58033,139.47588],[35.58005,139.47569],[35.57923,139.4752],[35.57766,139.47424],[35.5762,139.47335],[35.57617,139.47333],[35.57544,139.47286],[35.57466,139.47234],[35.5743,139.47209],[35.57379,139.47168],[35.573,139.471],[35.57274,139.47078],[35.57213,139.47027],[35.57171,139.46993],[35.57129,139.46962],[35.57036,139.46904],[35.57,139.46881],[35.56985,139.4687],[35.56956,139.46847],[35.56939,139.46838],[35.56835,139.46786],[35.56806,139.46771],[35.56752,139.46736],[35.5672,139.46713],[35.56701,139.46697],[35.56683,139.46678],[35.56661,139.46652],[35.56647,139.46634],[35.56623,139.46598],[35.56589,139.46543],[35.56576,139.4652],[35.56558,139.46498],[35.56543,139.46482],[35.56526,139.46466],[35.56501,139.46446],[35.5647,139.46423],[35.56428,139.46393]]},{"line":"小田原線","coords":[[35.63613,139.58554],[35.63647,139.58667],[35.63686,139.58802]]},{"line":"小田原線","coords":[[35.61463,139.52902],[35.6146,139.52959],[35.61456,139.53009],[35.6145,139.53154],[35.6145,139.53226],[35.61458,139.53528],[35.61463,139.538],[35.61467,139.53931],[35.61482,139.54065]]},{"line":"小田原線","coords":[[35.59023,139.49799],[35.59052,139.49815],[35.59189,139.49888],[35.59268,139.49933],[35.59367,139.49983],[35.59424,139.50006],[35.59553,139.50034],[35.59619,139.50049],[35.59677,139.50064],[35.59725,139.5008],[35.59791,139.50112],[35.59841,139.50143],[35.5988,139.5017],[35.59896,139.50182],[35.59916,139.50196],[35.59924,139.50203],[35.59939,139.50217],[35.59967,139.50246],[35.60006,139.50288]]},{"line":"小田原線","coords":[[35.61482,139.54065],[35.61506,139.54295]]},{"line":"小田原線","coords":[[35.64351,139.61064],[35.64373,139.61138],[35.64407,139.61246],[35.64472,139.61469],[35.6451,139.61601],[35.64547,139.61734],[35.64602,139.61914],[35.64649,139.62066],[35.64684,139.62178],[35.64742,139.62365],[35.64744,139.62373]]},{"line":"小田原線","coords":[[35.61484,139.52706],[35.61463,139.52902]]},{"line":"小田原線","coords":[[35.63283,139.57807],[35.63316,139.57848],[35.63374,139.57932],[35.63433,139.58031],[35.63461,139.58084],[35.63495,139.58161],[35.63522,139.58239],[35.63559,139.58364],[35.63613,139.58554]]},{"line":"小田原線","coords":[[35.61773,139.56567],[35.61783,139.56589],[35.61812,139.56652],[35.6184,139.5671],[35.61871,139.56757],[35.61878,139.56767],[35.61905,139.56796],[35.61937,139.56827],[35.61969,139.56851],[35.62007,139.56878]]},{"line":"小田原線","coords":[[35.63162,139.57669],[35.63185,139.57692],[35.63232,139.57744],[35.63263,139.5778],[35.63283,139.57807]]},{"line":"小田原線","coords":[[35.54471,139.44575],[35.54386,139.44499],[35.54369,139.44485],[35.54312,139.44442]]},{"line":"小田原線","coords":[[35.60939,139.51702],[35.60977,139.51791],[35.61039,139.5192],[35.61077,139.51983],[35.61122,139.52042],[35.61168,139.52091],[35.612,139.52123],[35.61248,139.52163],[35.61335,139.52239],[35.61381,139.52292],[35.61403,139.52321],[35.61437,139.5238],[35.61454,139.52417],[35.61473,139.52478],[35.61483,139.52529],[35.61488,139.52572],[35.61489,139.52619],[35.61489,139.52652],[35.61484,139.52706]]},{"line":"小田原線","coords":[[35.58891,139.49711],[35.59023,139.49799]]},{"line":"小田原線","coords":[[35.56428,139.46393],[35.56274,139.46295]]},{"line":"小田原線","coords":[[35.61506,139.54295],[35.61531,139.54522],[35.61533,139.54541],[35.61552,139.54806],[35.61557,139.5514],[35.61554,139.55477],[35.61556,139.55629],[35.61555,139.5566],[35.61555,139.55696],[35.61556,139.55896],[35.6156,139.55976],[35.61568,139.56049],[35.61583,139.56111],[35.61589,139.56131],[35.61593,139.56142],[35.61608,139.56181],[35.61637,139.56256],[35.61683,139.56355]]},{"line":"小田原線","coords":[[35.62803,139.57413],[35.62863,139.57454],[35.62931,139.575],[35.62998,139.57545],[35.63061,139.57588],[35.63129,139.57641],[35.63162,139.57669]]},{"line":"小田原線","coords":[[35.64302,139.60895],[35.64351,139.61064]]},{"line":"小田原線","coords":[[35.64046,139.6002],[35.6409,139.6017],[35.64103,139.60214],[35.64166,139.60428],[35.64235,139.60662],[35.64302,139.60895]]},{"line":"小田原線","coords":[[35.62007,139.56878],[35.62091,139.56942],[35.62119,139.56962],[35.62136,139.56975]]},{"line":"小田原線","coords":[[35.56274,139.46295],[35.56262,139.46288],[35.56237,139.46273],[35.56206,139.46254],[35.56169,139.46236],[35.56123,139.46218],[35.56021,139.46186],[35.5596,139.46171],[35.55921,139.46162],[35.5587,139.46155],[35.55829,139.4615],[35.55773,139.46148],[35.55652,139.46145],[35.55572,139.4614],[35.55535,139.46135],[35.55511,139.4613],[35.55488,139.46126],[35.55463,139.46118],[35.55432,139.46103],[35.55386,139.46079],[35.55367,139.46068],[35.5532,139.46038],[35.553,139.46025],[35.55249,139.45991],[35.55216,139.45964],[35.55184,139.45929],[35.55149,139.45882],[35.55118,139.45837],[35.55091,139.45785],[35.55069,139.45735],[35.5506,139.45712],[35.55054,139.45686],[35.55049,139.45656],[35.55034,139.45554],[35.55016,139.45415],[35.55015,139.45405],[35.55008,139.45337],[35.54997,139.4529],[35.54982,139.45235],[35.54969,139.45198],[35.54957,139.45172],[35.54944,139.45143],[35.549,139.45072],[35.54793,139.44913],[35.54734,139.44831],[35.54702,139.44789],[35.54678,139.44758],[35.54624,139.44702],[35.54592,139.4467],[35.54561,139.44642],[35.54534,139.44622],[35.54471,139.44575]]},{"line":"小田原線","coords":[[35.60435,139.50828],[35.60482,139.50887],[35.60534,139.50946],[35.60554,139.50969],[35.60576,139.50994],[35.60642,139.51073],[35.60718,139.51167],[35.60756,139.51224],[35.60779,139.51272],[35.60805,139.51342],[35.60866,139.51514]]},{"line":"小田原線","coords":[[35.63686,139.58802],[35.63738,139.58981],[35.63752,139.59026],[35.63778,139.59113],[35.63784,139.59137],[35.63796,139.59174],[35.63805,139.59207],[35.63856,139.59374],[35.63879,139.59454],[35.6393,139.59629],[35.63938,139.59654],[35.63981,139.59796]]},{"line":"小田原線","coords":[[35.61683,139.56355],[35.61773,139.56567]]},{"line":"小田原線","coords":[[35.58332,139.48287],[35.58354,139.48401],[35.58365,139.48453],[35.58388,139.4856],[35.58419,139.48718],[35.58423,139.48737],[35.58426,139.48748],[35.58428,139.48757],[35.5845,139.48852],[35.58489,139.49043],[35.58499,139.49079],[35.58523,139.49151],[35.58548,139.49214],[35.58591,139.49321],[35.58626,139.49403],[35.5864,139.49429],[35.58658,139.49462],[35.58677,139.49491],[35.58698,139.49523],[35.58727,139.49562],[35.58753,139.49592],[35.58789,139.49624],[35.58809,139.49643],[35.58848,139.4968],[35.58891,139.49711]]},{"line":"小田原線","coords":[[35.63981,139.59796],[35.64046,139.6002]]},{"line":"小田原線","coords":[[35.58332,139.48287],[35.5829,139.48078]]},{"line":"小田原線","coords":[[35.60006,139.50288],[35.60012,139.50298],[35.6003,139.50319],[35.60041,139.50335],[35.60118,139.50429],[35.6021,139.50546],[35.60231,139.50572],[35.60306,139.50667]]},{"line":"小田原線","coords":[[35.60306,139.50667],[35.60435,139.50828]]},{"line":"小田原線","coords":[[35.51486,139.42242],[35.51454,139.42214],[35.51217,139.42001],[35.51098,139.41892],[35.5089,139.41706],[35.50744,139.41575],[35.50737,139.41568],[35.50638,139.41478],[35.50576,139.41423],[35.50529,139.41382],[35.50461,139.41324],[35.50421,139.4129],[35.50325,139.41207],[35.50298,139.4118],[35.50277,139.4116],[35.50247,139.41134],[35.50135,139.41035],[35.50094,139.40999],[35.50087,139.40993],[35.50081,139.40988],[35.50044,139.40956],[35.49995,139.40909]]},{"line":"小田原線","coords":[[35.54312,139.44442],[35.54305,139.44437],[35.54273,139.44411],[35.54225,139.44376],[35.54211,139.44366],[35.54183,139.44345],[35.54161,139.4433],[35.54129,139.44314],[35.54063,139.44294],[35.53961,139.44269],[35.53843,139.4424],[35.53785,139.44224],[35.53748,139.4421],[35.53709,139.44191],[35.53671,139.44175],[35.53656,139.44163],[35.53596,139.44111],[35.53505,139.44031],[35.53483,139.44012],[35.53419,139.43957],[35.53329,139.43879]]},{"line":"小田原線","coords":[[35.48025,139.39991],[35.48013,139.39991],[35.47995,139.39992],[35.4796,139.39992],[35.47893,139.39996],[35.47837,139.39999],[35.478,139.4],[35.47763,139.4],[35.47744,139.4],[35.47696,139.39996],[35.47613,139.39991],[35.47515,139.39981],[35.4745,139.39976],[35.47386,139.3997],[35.47373,139.39969],[35.47364,139.39968],[35.47353,139.39967],[35.47308,139.39963],[35.47234,139.39956],[35.47155,139.39951],[35.47146,139.3995],[35.4714,139.3995],[35.47096,139.39945],[35.47014,139.39937],[35.4691,139.39929],[35.46825,139.39922],[35.46807,139.39921],[35.46799,139.3992],[35.4673,139.39914],[35.46693,139.39911],[35.46682,139.3991],[35.46531,139.39898],[35.46525,139.39897],[35.46514,139.39896],[35.46424,139.39889],[35.46393,139.39886],[35.46359,139.39883],[35.46347,139.39882],[35.46318,139.3988],[35.46283,139.39877],[35.4625,139.39872],[35.46226,139.39866],[35.46206,139.39859],[35.46194,139.39854],[35.46177,139.39847],[35.46162,139.39838],[35.46161,139.39837],[35.46154,139.39834],[35.46145,139.39829],[35.46135,139.39823],[35.46072,139.39784],[35.4603,139.39757],[35.46022,139.39752],[35.46,139.39738],[35.45945,139.39702],[35.45889,139.39667],[35.45796,139.39607],[35.45754,139.39582],[35.45718,139.39561],[35.45694,139.39545],[35.45666,139.39526],[35.45651,139.39514],[35.4564,139.39506],[35.4562,139.39489],[35.45609,139.3948],[35.45592,139.39466],[35.45548,139.39421],[35.45486,139.3935],[35.45421,139.39267],[35.45355,139.39182]]},{"line":"小田原線","coords":[[35.43986,139.3652],[35.44029,139.36588],[35.44039,139.36608],[35.44041,139.36612],[35.44047,139.36625],[35.44065,139.36669],[35.44081,139.36728],[35.44084,139.36738],[35.4409,139.36765],[35.44099,139.36803],[35.44113,139.36861],[35.44119,139.36882],[35.44121,139.36892],[35.44141,139.36979],[35.44148,139.37008],[35.44152,139.37027],[35.44153,139.37036],[35.44157,139.37056],[35.44161,139.37078],[35.44165,139.37098],[35.44167,139.3711],[35.44168,139.37111],[35.44178,139.37163],[35.44179,139.37168],[35.44182,139.37181],[35.44197,139.37252],[35.44233,139.37431],[35.44263,139.37578],[35.44275,139.37637],[35.44291,139.37718],[35.44297,139.37752]]},{"line":"小田原線","coords":[[35.51625,139.42363],[35.51486,139.42242]]},{"line":"小田原線","coords":[[35.43856,139.36355],[35.43986,139.3652]]},{"line":"小田原線","coords":[[35.44297,139.37752],[35.4431,139.37807],[35.44316,139.3783]]},{"line":"小田原線","coords":[[35.53111,139.43698],[35.52987,139.43569],[35.52864,139.43461],[35.52799,139.43401],[35.52526,139.43159],[35.52357,139.43011],[35.52268,139.42933],[35.5218,139.42853],[35.51984,139.42678],[35.51781,139.42497],[35.51625,139.42363]]},{"line":"小田原線","coords":[[35.49877,139.408],[35.4984,139.40766],[35.49835,139.40761],[35.49829,139.40756],[35.49814,139.40744],[35.49809,139.40741],[35.49761,139.40702],[35.49734,139.4068],[35.49617,139.40581],[35.49583,139.40553],[35.49567,139.40539],[35.49504,139.40487],[35.49416,139.40413],[35.49338,139.40348],[35.4931,139.40325],[35.49295,139.40313],[35.49252,139.40278],[35.49215,139.40247],[35.49176,139.40215],[35.49098,139.40153],[35.49024,139.40096],[35.48962,139.4005],[35.48939,139.40035],[35.48914,139.40025],[35.48876,139.40009],[35.48853,139.40002],[35.48839,139.39999],[35.48801,139.39991],[35.4878,139.39987],[35.48741,139.39983],[35.48729,139.39981],[35.48721,139.3998],[35.48705,139.39979],[35.48666,139.39979],[35.48579,139.39978],[35.48487,139.39979],[35.48419,139.3998],[35.48402,139.3998],[35.48388,139.3998],[35.48272,139.39983],[35.48173,139.39986]]},{"line":"小田原線","coords":[[35.49995,139.40909],[35.49877,139.408]]},{"line":"小田原線","coords":[[35.48173,139.39986],[35.48025,139.39991]]},{"line":"小田原線","coords":[[35.45212,139.3901],[35.45178,139.38967],[35.45126,139.38904],[35.45105,139.38879],[35.4501,139.38765],[35.44946,139.38688],[35.44904,139.38637],[35.44888,139.38619],[35.44867,139.38595],[35.44828,139.38544],[35.44814,139.38529],[35.44753,139.38457],[35.44707,139.38398],[35.44601,139.38275],[35.44555,139.38217],[35.44509,139.38159],[35.44467,139.38107],[35.44458,139.38095],[35.44434,139.38065],[35.4441,139.38032],[35.44384,139.37988],[35.44356,139.37938],[35.44347,139.37916],[35.44344,139.3791],[35.4434,139.37897],[35.44333,139.37881],[35.4433,139.37872],[35.44327,139.37864],[35.44324,139.37857],[35.44323,139.37854],[35.44321,139.37846],[35.44316,139.3783]]},{"line":"小田原線","coords":[[35.45355,139.39182],[35.45309,139.39127],[35.45303,139.3912],[35.45212,139.3901]]},{"line":"小田原線","coords":[[35.28547,139.15154],[35.28467,139.15237]]},{"line":"小田原線","coords":[[35.37317,139.27125],[35.37266,139.27063]]},{"line":"小田原線","coords":[[35.3739,139.1856],[35.37401,139.18499],[35.37412,139.18421],[35.37419,139.18339]]},{"line":"小田原線","coords":[[35.38099,139.2779],[35.38125,139.27853],[35.38135,139.27878],[35.38148,139.27908],[35.38194,139.28019],[35.382,139.28038],[35.38214,139.28071],[35.38242,139.2814],[35.38289,139.28252],[35.38304,139.28289],[35.3832,139.28331],[35.38328,139.28349],[35.38333,139.2836],[35.38336,139.28371],[35.38338,139.28374],[35.3835,139.28409],[35.38365,139.2845],[35.38376,139.2848],[35.38384,139.28503],[35.38386,139.28505],[35.38386,139.28509],[35.38399,139.28545],[35.38413,139.28582],[35.3844,139.28658],[35.38471,139.28745],[35.38495,139.28809],[35.38503,139.28832],[35.38563,139.28999],[35.38573,139.2903],[35.38588,139.29071],[35.38597,139.29094],[35.38639,139.29214],[35.38646,139.2923],[35.38652,139.29249],[35.38687,139.29348],[35.38702,139.29389],[35.38725,139.29458],[35.38737,139.29489],[35.38756,139.29545],[35.3877,139.29584],[35.38774,139.29594],[35.3878,139.29614],[35.38796,139.29658],[35.3881,139.29697],[35.38831,139.29753],[35.38853,139.29805],[35.38857,139.29816],[35.38874,139.29854],[35.38888,139.29887],[35.38911,139.29939],[35.3893,139.29978],[35.38951,139.30023],[35.38963,139.30045],[35.38988,139.30099],[35.38999,139.3012],[35.39031,139.30186],[35.39081,139.30289],[35.39098,139.30327],[35.39109,139.30347],[35.39145,139.30421],[35.39163,139.3046],[35.39204,139.30544],[35.39221,139.30579],[35.3928,139.30701],[35.39328,139.30796],[35.39348,139.30841],[35.39383,139.30914],[35.394,139.30946],[35.39421,139.30989],[35.39434,139.31017],[35.39455,139.31062],[35.39483,139.31119],[35.39528,139.31214],[35.39546,139.3125],[35.3958,139.3132]]},{"line":"小田原線","coords":[[35.33758,139.13063],[35.33806,139.13076],[35.33867,139.13097],[35.33907,139.13114],[35.3393,139.13128],[35.33952,139.13142],[35.33979,139.13166],[35.33989,139.13174],[35.34016,139.13206],[35.34032,139.13227],[35.34078,139.1329],[35.34147,139.13384],[35.34162,139.13405],[35.34227,139.13496],[35.34259,139.13537],[35.34304,139.13598]]},{"line":"小田原線","coords":[[35.2974,139.14491],[35.29614,139.14541]]},{"line":"小田原線","coords":[[35.39638,139.31439],[35.3958,139.3132]]},{"line":"小田原線","coords":[[35.32681,139.13567],[35.32618,139.13595]]},{"line":"小田原線","coords":[[35.41817,139.34465],[35.41858,139.34518],[35.41879,139.34545],[35.4189,139.34558],[35.41959,139.34646],[35.41993,139.34699],[35.42025,139.34739],[35.42041,139.3476],[35.42059,139.34782],[35.42117,139.34855],[35.42124,139.34864],[35.42189,139.3495],[35.42222,139.3499],[35.42252,139.35022],[35.4227,139.35037],[35.42292,139.35052],[35.42374,139.35103],[35.4242,139.35132],[35.42439,139.35144],[35.4245,139.35151],[35.42521,139.35194],[35.42663,139.35287],[35.42666,139.35289],[35.42719,139.35321],[35.42833,139.35391],[35.4287,139.35415],[35.42908,139.35435],[35.42922,139.35445],[35.42933,139.35453],[35.42961,139.35473],[35.42994,139.35499],[35.43036,139.35542],[35.43156,139.35664],[35.4322,139.35719],[35.43279,139.35776],[35.4332,139.35816],[35.4333,139.35826],[35.43354,139.3585],[35.43408,139.35904],[35.43423,139.35918],[35.4345,139.35944],[35.43487,139.35979],[35.43502,139.35993],[35.43524,139.36015],[35.43655,139.36141],[35.43739,139.36221],[35.43759,139.36243],[35.43795,139.36277],[35.43795,139.36279],[35.43807,139.36292],[35.4385,139.36347],[35.43856,139.36355]]},{"line":"小田原線","coords":[[35.28467,139.15237],[35.28325,139.15391],[35.28261,139.15456],[35.28223,139.15487],[35.28179,139.15509],[35.28139,139.1552],[35.28082,139.15528],[35.28018,139.15525],[35.27921,139.15513],[35.27732,139.15488],[35.27653,139.15476],[35.2762,139.15471],[35.27581,139.15466],[35.27556,139.15462],[35.27518,139.15457],[35.27404,139.15441],[35.27287,139.15441],[35.27261,139.15443],[35.27212,139.15447]]},{"line":"小田原線","coords":[[35.33758,139.13063],[35.33743,139.13065],[35.33713,139.13075],[35.3366,139.13099],[35.33522,139.13167],[35.3346,139.13198],[35.33052,139.13392],[35.32681,139.13567]]},{"line":"小田原線","coords":[[35.38099,139.2779],[35.38062,139.27723],[35.38034,139.27675],[35.38026,139.27666]]},{"line":"小田原線","coords":[[35.37317,139.27125],[35.37327,139.27136],[35.37363,139.27169],[35.37405,139.27205],[35.37459,139.27244],[35.37553,139.27312],[35.37577,139.2733],[35.37625,139.27365],[35.37633,139.2737],[35.3765,139.27383],[35.37658,139.27388],[35.37664,139.27393],[35.37714,139.27429],[35.37738,139.27447],[35.37756,139.2746],[35.37976,139.27621],[35.37999,139.27641],[35.38015,139.27657],[35.38026,139.27666]]},{"line":"小田原線","coords":[[35.36956,139.22685],[35.37058,139.22531]]},{"line":"小田原線","coords":[[35.32618,139.13595],[35.32441,139.13681],[35.32234,139.13777],[35.32137,139.13822],[35.31951,139.1391],[35.31828,139.13968],[35.31516,139.14117],[35.3142,139.14163],[35.31332,139.14196],[35.31229,139.14227],[35.31096,139.14252]]},{"line":"小田原線","coords":[[35.39638,139.31439],[35.39671,139.31502],[35.39689,139.31538],[35.39706,139.31574],[35.39796,139.31755],[35.39822,139.31806],[35.39835,139.31828],[35.39857,139.31861],[35.3988,139.31898],[35.39889,139.3191],[35.39988,139.32054],[35.40027,139.3211],[35.40084,139.32195],[35.4012,139.32246],[35.40216,139.32384],[35.40304,139.32514],[35.40322,139.3254],[35.4041,139.3267],[35.4047,139.32757],[35.40495,139.32793],[35.40516,139.32825],[35.40543,139.32864],[35.40633,139.32995],[35.40674,139.33056],[35.40682,139.33068],[35.40761,139.33183],[35.40767,139.33191],[35.40772,139.33198],[35.40792,139.33228],[35.40798,139.33236],[35.40866,139.33339],[35.40925,139.33423],[35.40945,139.33447],[35.40962,139.33465],[35.41,139.335],[35.41092,139.3357],[35.41099,139.33576],[35.4114,139.33606],[35.41145,139.33611],[35.41165,139.33625],[35.41165,139.33626],[35.41213,139.33664],[35.41244,139.33691],[35.41293,139.33743],[35.41313,139.33768],[35.41341,139.33806],[35.41406,139.33909],[35.41416,139.33927],[35.41471,139.34013],[35.41545,139.34119],[35.41585,139.34175],[35.41635,139.34241],[35.4173,139.34356],[35.41737,139.34366]]},{"line":"小田原線","coords":[[35.29614,139.14541],[35.29388,139.14633],[35.29336,139.14654],[35.29012,139.14783],[35.2896,139.14805],[35.2886,139.1486],[35.28806,139.14896],[35.28739,139.14947],[35.28706,139.14978],[35.28666,139.15022],[35.28589,139.15104],[35.28547,139.15154]]},{"line":"小田原線","coords":[[35.37419,139.18339],[35.37429,139.17899],[35.37437,139.17622],[35.37478,139.17403],[35.37547,139.17095],[35.37547,139.17027],[35.37542,139.17002],[35.37537,139.16977],[35.37522,139.16938],[35.3752,139.1693],[35.37492,139.1688],[35.37416,139.16766],[35.3734,139.16652],[35.37302,139.16599],[35.37263,139.16557],[35.37206,139.16501],[35.37087,139.16389],[35.37057,139.16363],[35.37027,139.16342],[35.36984,139.16319],[35.36949,139.16309],[35.36931,139.16303],[35.36879,139.1629],[35.3681,139.1628],[35.36781,139.16277],[35.36717,139.16269],[35.36712,139.16269],[35.36684,139.16264],[35.36677,139.16262],[35.36645,139.16254],[35.3661,139.16236],[35.36581,139.16217],[35.36555,139.16189],[35.36529,139.16154],[35.36483,139.16077],[35.36448,139.16022],[35.36437,139.16006],[35.36427,139.15991],[35.36399,139.15958],[35.36376,139.15935],[35.36347,139.15917],[35.36315,139.159],[35.36271,139.15887],[35.36231,139.15881],[35.3619,139.15879],[35.36154,139.15887],[35.36117,139.15904],[35.36044,139.15947],[35.36016,139.15965],[35.35966,139.1599],[35.35923,139.16004],[35.35889,139.16012],[35.35853,139.16018],[35.35814,139.1602],[35.35778,139.16014],[35.35737,139.15996],[35.35689,139.15954],[35.35648,139.15918],[35.35582,139.15861],[35.35553,139.15829],[35.35521,139.15786],[35.35491,139.15739],[35.3545,139.15676],[35.35403,139.156],[35.35376,139.15566],[35.35347,139.15532],[35.35324,139.15513],[35.35234,139.15453],[35.35142,139.15395],[35.35067,139.15347],[35.35037,139.15324],[35.35014,139.15307],[35.34979,139.15274],[35.34918,139.15201],[35.34795,139.15059],[35.34756,139.15013],[35.34715,139.1495],[35.34699,139.14921],[35.34681,139.14883],[35.34663,139.14837],[35.34655,139.14808],[35.3465,139.14779],[35.34646,139.14722],[35.34645,139.14646],[35.34645,139.14615],[35.34643,139.14596],[35.34641,139.14569],[35.34641,139.14566],[35.34634,139.14477],[35.34622,139.14403],[35.34608,139.14329],[35.34588,139.14257],[35.34567,139.142],[35.3454,139.14138],[35.34537,139.14122]]},{"line":"小田原線","coords":[[35.34304,139.13598],[35.34313,139.13616],[35.34352,139.13695],[35.34365,139.13722],[35.34432,139.13878]]},{"line":"小田原線","coords":[[35.31096,139.14252],[35.31034,139.14263]]},{"line":"小田原線","coords":[[35.37058,139.22531],[35.37166,139.22359],[35.3719,139.2231],[35.37212,139.22234],[35.37223,139.22187],[35.37226,139.22149],[35.37225,139.22049],[35.37213,139.21683],[35.37209,139.21547],[35.37204,139.21342],[35.37202,139.21295],[35.37189,139.21195],[35.37175,139.21097],[35.37088,139.2054],[35.37075,139.20453],[35.37068,139.2041],[35.3704,139.20227],[35.37009,139.20031],[35.37001,139.19965],[35.36999,139.199],[35.37004,139.19825],[35.37012,139.19771],[35.37025,139.19711],[35.37032,139.19686],[35.37062,139.19592],[35.37183,139.19219],[35.37248,139.19017],[35.37264,139.1897],[35.37366,139.18655],[35.37383,139.18593],[35.3739,139.1856]]},{"line":"小田原線","coords":[[35.36956,139.22685],[35.36942,139.22699],[35.36914,139.22727],[35.36867,139.22765],[35.36747,139.22851],[35.36661,139.22913],[35.36636,139.22934],[35.36608,139.22967],[35.36598,139.22981],[35.36594,139.22988],[35.36582,139.23007],[35.36552,139.23075],[35.36534,139.23154],[35.36513,139.23275],[35.36506,139.23316],[35.36491,139.23393],[35.36483,139.23443],[35.36473,139.23516],[35.36471,139.2358],[35.36479,139.23709],[35.36485,139.2385],[35.36485,139.23876],[35.36475,139.23928],[35.36465,139.23964],[35.36458,139.23986],[35.36416,139.2408],[35.36362,139.24204],[35.36321,139.24297],[35.36299,139.24359],[35.36291,139.24401],[35.36285,139.24463],[35.36285,139.24495],[35.36284,139.24505],[35.36286,139.2455],[35.36291,139.24575],[35.36298,139.24607],[35.36306,139.24631],[35.3631,139.24648],[35.36314,139.24659],[35.36318,139.24671],[35.36321,139.24682],[35.3635,139.24784],[35.36368,139.24849],[35.36388,139.24915],[35.36407,139.24979],[35.36423,139.25036],[35.36438,139.25086],[35.36453,139.25132],[35.36482,139.25225],[35.36491,139.25255],[35.36504,139.25296],[35.36521,139.25352],[35.3653,139.25381],[35.36535,139.25398],[35.36559,139.25475],[35.36595,139.25589],[35.36606,139.25625],[35.36614,139.25651],[35.36651,139.25768],[35.36676,139.25848],[35.36684,139.25877],[35.36695,139.25911],[35.36735,139.2603],[35.36753,139.26086],[35.36765,139.26124],[35.36771,139.26138],[35.36773,139.26143],[35.36779,139.26159],[35.36802,139.26211],[35.36831,139.2627],[35.36855,139.26317],[35.36863,139.26331],[35.36921,139.26441],[35.3696,139.26514],[35.36967,139.26529],[35.37003,139.26597],[35.37028,139.26644],[35.37048,139.2668],[35.37077,139.26736],[35.37098,139.26776],[35.37143,139.2686],[35.37163,139.26899],[35.37204,139.26972],[35.3723,139.27011],[35.37266,139.27063]]},{"line":"小田原線","coords":[[35.34543,139.14061],[35.34538,139.14093],[35.34537,139.14122]]},{"line":"小田原線","coords":[[35.33758,139.13063],[35.33782,139.13061],[35.33809,139.13062],[35.33854,139.13073],[35.33911,139.13097],[35.3394,139.13115],[35.33952,139.13123],[35.3399,139.13153],[35.34013,139.13179],[35.34043,139.13217],[35.34058,139.13236],[35.34155,139.1337],[35.34159,139.13375],[35.34239,139.13486],[35.34246,139.13495],[35.34266,139.13525],[35.34304,139.13598]]},{"line":"小田原線","coords":[[35.27212,139.15447],[35.27142,139.15454]]},{"line":"小田原線","coords":[[35.3449,139.14012],[35.34537,139.14122]]},{"line":"小田原線","coords":[[35.34432,139.13878],[35.3449,139.14012]]},{"line":"小田原線","coords":[[35.41817,139.34465],[35.41737,139.34366]]},{"line":"小田原線","coords":[[35.31034,139.14263],[35.30632,139.1433],[35.30608,139.14334],[35.30303,139.14387],[35.29975,139.14442],[35.29787,139.14476],[35.2974,139.14491]]},{"line":"小田原線","coords":[[35.27142,139.15454],[35.26912,139.15483],[35.26846,139.15491],[35.2682,139.15494],[35.2651,139.15529],[35.26402,139.15542],[35.26377,139.15544],[35.26308,139.15557],[35.26262,139.15565],[35.2623,139.15573],[35.2621,139.15578],[35.25987,139.1566],[35.25956,139.15671],[35.25928,139.15677],[35.25882,139.15691],[35.25851,139.15697],[35.2582,139.15693],[35.25804,139.15685],[35.25794,139.1568],[35.25783,139.15672],[35.25776,139.15666],[35.25757,139.15642],[35.25733,139.15618],[35.25707,139.15595]]},{"line":"小田原線","coords":[[35.25707,139.15595],[35.25564,139.15491]]},{"line":"小田原線","coords":[[35.53329,139.43879],[35.53111,139.43698]]},{"line":"多摩線","coords":[[35.61275,139.47118],[35.61303,139.47086],[35.61323,139.47064],[35.61354,139.47032]]},{"line":"多摩線","coords":[[35.62527,139.42533],[35.62459,139.42342]]},{"line":"多摩線","coords":[[35.62459,139.42342],[35.62456,139.42334],[35.6242,139.42246],[35.62356,139.4209],[35.62322,139.42006],[35.62317,139.41993],[35.62283,139.41911],[35.62247,139.41831],[35.62242,139.4182],[35.62197,139.41718],[35.6216,139.41638],[35.62145,139.41611],[35.62121,139.41572],[35.62092,139.41529],[35.62077,139.41507],[35.62058,139.41483],[35.62023,139.41444],[35.61991,139.41411],[35.61959,139.41384],[35.6189,139.4133],[35.61803,139.41266],[35.61732,139.41218]]},{"line":"多摩線","coords":[[35.61732,139.41218],[35.61581,139.41117]]},{"line":"多摩線","coords":[[35.60306,139.50667],[35.60435,139.50828]]},{"line":"多摩線","coords":[[35.6,139.49407],[35.60046,139.4927]]},{"line":"多摩線","coords":[[35.60605,139.48074],[35.60638,139.48015],[35.60712,139.47887],[35.6073,139.47856],[35.60779,139.47771],[35.60826,139.47689],[35.60865,139.47629],[35.6091,139.47558],[35.60959,139.47489],[35.61018,139.47411],[35.61073,139.47345],[35.6118,139.47225],[35.61275,139.47118]]},{"line":"多摩線","coords":[[35.63024,139.44696],[35.63032,139.44658],[35.63046,139.44608],[35.63056,139.44564],[35.63063,139.44524],[35.63069,139.4447],[35.63075,139.44428],[35.63078,139.44383],[35.63078,139.44336],[35.63074,139.4426],[35.63065,139.44205],[35.63054,139.44137],[35.63042,139.44084],[35.63028,139.44032],[35.63012,139.43975],[35.62958,139.43799],[35.62923,139.43687],[35.62901,139.43611],[35.62857,139.43471],[35.62816,139.43331],[35.62789,139.43241],[35.62757,139.43135],[35.6271,139.43003],[35.62667,139.42875],[35.62623,139.42761],[35.62578,139.42653],[35.62532,139.42545],[35.62527,139.42533]]},{"line":"多摩線","coords":[[35.6191,139.46423],[35.61961,139.46367],[35.62051,139.4627],[35.62172,139.46137],[35.62187,139.46121],[35.62226,139.46081],[35.62261,139.46045],[35.62311,139.45989],[35.62342,139.45953],[35.62419,139.45872],[35.62497,139.45792],[35.62543,139.45746],[35.62603,139.45683],[35.62653,139.4562],[35.62716,139.4553],[35.62761,139.45458],[35.62795,139.45394],[35.62853,139.45228],[35.629,139.45094],[35.6295,139.44949],[35.62959,139.44916]]},{"line":"多摩線","coords":[[35.60545,139.48185],[35.60605,139.48074]]},{"line":"多摩線","coords":[[35.6191,139.46423],[35.61873,139.46463],[35.6181,139.46532],[35.61771,139.46574]]},{"line":"多摩線","coords":[[35.61354,139.47032],[35.61359,139.47027],[35.61469,139.46905],[35.61492,139.4688],[35.61588,139.46774],[35.61642,139.46717],[35.61748,139.46601],[35.61771,139.46574]]},{"line":"多摩線","coords":[[35.60046,139.4927],[35.60055,139.49248],[35.60154,139.48964],[35.60193,139.48859],[35.60222,139.48788],[35.60257,139.48716],[35.60297,139.48637],[35.60316,139.48601],[35.60391,139.48458],[35.60448,139.48354],[35.60545,139.48185]]},{"line":"多摩線","coords":[[35.62959,139.44916],[35.62975,139.44866],[35.63001,139.44775],[35.63024,139.44696]]},{"line":"多摩線","coords":[[35.6,139.49407],[35.59908,139.4968],[35.59901,139.49699],[35.59898,139.49719],[35.59894,139.49748],[35.59891,139.49763],[35.59889,139.49786],[35.59887,139.49828],[35.59886,139.49904],[35.59887,139.49952],[35.59888,139.49959],[35.59891,139.49984],[35.59895,139.50008],[35.59902,139.50042],[35.5992,139.50103],[35.59944,139.50166],[35.59979,139.50238],[35.60006,139.50288]]},{"line":"多摩線","coords":[[35.60006,139.50288],[35.60012,139.50298],[35.6003,139.50319],[35.60041,139.50335],[35.60118,139.50429],[35.6021,139.50546],[35.60231,139.50572],[35.60306,139.50667]]}];
+
+const EMBEDDED_STATIONS = [{"name":"相模大野","line":"小田原線","lat":35.5322,"lon":139.437885,"major":true,"dx":14,"dy":-16,"displayClass":"label-top major horizontal"},{"name":"鶴間","line":"江ノ島線","lat":35.490570000000005,"lon":139.45064,"major":false,"dx":12,"dy":-2,"displayClass":"label-right minor horizontal"},{"name":"中央林間","line":"江ノ島線","lat":35.508005,"lon":139.4441,"major":true,"dx":16,"dy":-10,"displayClass":"label-right major horizontal"},{"name":"東林間","line":"江ノ島線","lat":35.5201925,"lon":139.43902500000002,"major":false,"dx":12,"dy":-6,"displayClass":"label-right minor horizontal"},{"name":"南林間","line":"江ノ島線","lat":35.495599999999996,"lon":139.448005,"major":false,"dx":-14,"dy":-4,"displayClass":"label-left minor horizontal"},{"name":"湘南台","line":"江ノ島線","lat":35.396545,"lon":139.46647000000002,"major":true,"dx":14,"dy":-8,"displayClass":"label-right major horizontal"},{"name":"長後","line":"江ノ島線","lat":35.41225,"lon":139.465325,"major":true,"dx":-16,"dy":-8,"displayClass":"label-left major horizontal"},{"name":"藤沢","line":"江ノ島線","lat":35.338595,"lon":139.48712,"major":true,"dx":14,"dy":-8,"displayClass":"label-right major horizontal"},{"name":"鵠沼海岸","line":"江ノ島線","lat":35.320750000000004,"lon":139.47122000000002,"major":false,"dx":12,"dy":0,"displayClass":"label-right minor horizontal"},{"name":"本鵠沼","line":"江ノ島線","lat":35.331035,"lon":139.47529,"major":false,"dx":-14,"dy":0,"displayClass":"label-left minor horizontal"},{"name":"桜ヶ丘","line":"江ノ島線","lat":35.45053,"lon":139.46573999999998,"major":false,"dx":-14,"dy":-2,"displayClass":"label-left minor horizontal"},{"name":"大和","line":"江ノ島線","lat":35.469845,"lon":139.46147000000002,"major":true,"dx":14,"dy":-8,"displayClass":"label-right major horizontal"},{"name":"六会日大前","line":"江ノ島線","lat":35.38376,"lon":139.47072,"major":false,"dx":-14,"dy":0,"displayClass":"label-left minor horizontal"},{"name":"藤沢本町","line":"江ノ島線","lat":35.34821,"lon":139.47584,"major":false,"dx":-14,"dy":0,"displayClass":"label-left minor horizontal"},{"name":"善行","line":"江ノ島線","lat":35.36259,"lon":139.473265,"major":false,"dx":12,"dy":0,"displayClass":"label-right minor horizontal"},{"name":"片瀬江ノ島","line":"江ノ島線","lat":35.309309999999996,"lon":139.482925,"major":false,"dx":-16,"dy":2,"displayClass":"label-left minor horizontal"},{"name":"高座渋谷","line":"江ノ島線","lat":35.432145,"lon":139.46471,"major":false,"dx":12,"dy":0,"displayClass":"label-right minor horizontal"},{"name":"代々木八幡","line":"小田原線","lat":35.669715714285715,"lon":139.6890442857143,"major":false,"dx":12,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"喜多見","line":"小田原線","lat":35.63648666666666,"lon":139.58674333333332,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal dense"},{"name":"豪徳寺","line":"小田原線","lat":35.65370333333333,"lon":139.64699666666667,"major":false,"dx":8,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"下北沢","line":"小田原線","lat":35.661445,"lon":139.667345,"major":true,"dx":14,"dy":-12,"displayClass":"label-right major horizontal"},{"name":"南新宿","line":"小田原線","lat":35.68361,"lon":139.69871666666666,"major":false,"dx":10,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"千歳船橋","line":"小田原線","lat":35.64767500000001,"lon":139.62453,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal dense"},{"name":"参宮橋","line":"小田原線","lat":35.678605000000005,"lon":139.69358499999998,"major":false,"dx":10,"dy":6,"displayClass":"label-bottom minor horizontal dense"},{"name":"祖師ヶ谷大蔵","line":"小田原線","lat":35.643265,"lon":139.609795,"major":false,"dx":8,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"梅ヶ丘","line":"小田原線","lat":35.65602,"lon":139.65355,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal dense"},{"name":"新宿","line":"小田原線","lat":35.69124,"lon":139.69966666666667,"major":true,"dx":18,"dy":-8,"displayClass":"label-right major horizontal"},{"name":"世田谷代田","line":"小田原線","lat":35.658355,"lon":139.66160000000002,"major":false,"dx":8,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"東北沢","line":"小田原線","lat":35.665440000000004,"lon":139.67304000000001,"major":false,"dx":10,"dy":6,"displayClass":"label-bottom minor horizontal dense"},{"name":"経堂","line":"小田原線","lat":35.6513075,"lon":139.6370825,"major":false,"dx":10,"dy":-10,"displayClass":"label-top major horizontal"},{"name":"成城学園前","line":"小田原線","lat":35.640135,"lon":139.59908000000001,"major":true,"dx":12,"dy":-14,"displayClass":"label-top major horizontal"},{"name":"代々木上原","line":"小田原線","lat":35.6688975,"lon":139.6796325,"major":false,"dx":18,"dy":-10,"displayClass":"label-right major horizontal"},{"name":"町田","line":"小田原線","lat":35.543845000000005,"lon":139.4450025,"major":true,"dx":-12,"dy":-14,"displayClass":"label-left major horizontal"},{"name":"狛江","line":"小田原線","lat":35.63225,"lon":139.577384,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal dense"},{"name":"読売ランド前","line":"小田原線","lat":35.614734999999996,"lon":139.52804,"major":false,"dx":-14,"dy":8,"displayClass":"label-bottom minor horizontal dense"},{"name":"生田","line":"小田原線","lat":35.614940000000004,"lon":139.5418,"major":false,"dx":-6,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"和泉多摩川","line":"小田原線","lat":35.627415,"lon":139.57371999999998,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal dense"},{"name":"百合ヶ丘","line":"小田原線","lat":35.609025,"lon":139.51608,"major":false,"dx":-6,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"柿生","line":"小田原線","lat":35.589569999999995,"lon":139.49755,"major":false,"dx":-14,"dy":8,"displayClass":"label-bottom minor horizontal dense"},{"name":"玉川学園前","line":"小田原線","lat":35.563509999999994,"lon":139.46344,"major":false,"dx":-14,"dy":8,"displayClass":"label-bottom minor horizontal dense"},{"name":"小田急相模原","line":"小田原線","lat":35.515555,"lon":139.423025,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal"},{"name":"登戸","line":"小田原線","lat":35.6208825,"lon":139.5693925,"major":true,"dx":12,"dy":-14,"displayClass":"label-top major horizontal"},{"name":"相武台前","line":"小田原線","lat":35.499359999999996,"lon":139.408545,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal"},{"name":"向ヶ丘遊園","line":"小田原線","lat":35.61728,"lon":139.56461000000002,"major":false,"dx":-14,"dy":8,"displayClass":"label-bottom minor horizontal dense"},{"name":"鶴川","line":"小田原線","lat":35.583110000000005,"lon":139.48182500000001,"major":false,"dx":-6,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"新百合ヶ丘","line":"小田原線","lat":35.603705,"lon":139.507475,"major":true,"dx":12,"dy":-14,"displayClass":"label-top major horizontal"},{"name":"小田原","line":"小田原線","lat":35.256355,"lon":139.15543,"major":true,"dx":-10,"dy":8,"displayClass":"label-bottom major horizontal"},{"name":"海老名","line":"小田原線","lat":35.4529475,"lon":139.3910975,"major":true,"dx":-10,"dy":6,"displayClass":"label-bottom major horizontal"},{"name":"愛甲石田","line":"小田原線","lat":35.417770000000004,"lon":139.344155,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal"},{"name":"新松田","line":"小田原線","lat":35.34461,"lon":139.13945,"major":true,"dx":-10,"dy":6,"displayClass":"label-bottom major horizontal"},{"name":"足柄","line":"小田原線","lat":35.271770000000004,"lon":139.154505,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal"},{"name":"座間","line":"小田原線","lat":35.48099,"lon":139.39988499999998,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal"},{"name":"栢山","line":"小田原線","lat":35.310649999999995,"lon":139.142575,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal"},{"name":"厚木","line":"小田原線","lat":35.44307666666666,"lon":139.37796333333333,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal"},{"name":"本厚木","line":"小田原線","lat":35.43921,"lon":139.364375,"major":true,"dx":-10,"dy":6,"displayClass":"label-bottom major horizontal"},{"name":"秦野","line":"小田原線","lat":35.37007,"lon":139.22608000000002,"major":true,"dx":-10,"dy":6,"displayClass":"label-bottom major horizontal"},{"name":"鶴巻温泉","line":"小田原線","lat":35.3805525,"lon":139.277135,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal"},{"name":"開成","line":"小田原線","lat":35.326495,"lon":139.13581,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal"},{"name":"伊勢原","line":"小田原線","lat":35.39609,"lon":139.313795,"major":true,"dx":-10,"dy":6,"displayClass":"label-bottom major horizontal"},{"name":"富水","line":"小田原線","lat":35.29677,"lon":139.14516,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal"},{"name":"渋沢","line":"小田原線","lat":35.374055,"lon":139.1845475,"major":false,"dx":8,"dy":-8,"displayClass":"label-top minor horizontal"},{"name":"東海大学前","line":"小田原線","lat":35.372915000000006,"lon":139.27094,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal"},{"name":"螢田","line":"小田原線","lat":35.28507,"lon":139.151955,"major":false,"dx":8,"dy":6,"displayClass":"label-bottom minor horizontal"},{"name":"五月台","line":"多摩線","lat":35.600229999999996,"lon":139.493385,"major":false,"dx":6,"dy":-8,"displayClass":"label-top minor horizontal dense"},{"name":"唐木田","line":"多摩線","lat":35.616565,"lon":139.411675,"major":true,"dx":0,"dy":8,"displayClass":"label-bottom major horizontal"},{"name":"小田急多摩センター","line":"多摩線","lat":35.62493,"lon":139.424375,"major":true,"dx":10,"dy":-12,"displayClass":"label-top major horizontal"},{"name":"黒川","line":"多摩線","lat":35.6131375,"lon":139.47075,"major":false,"dx":8,"dy":-10,"displayClass":"label-top minor horizontal dense"},{"name":"栗平","line":"多摩線","lat":35.60575,"lon":139.481295,"major":false,"dx":-2,"dy":8,"displayClass":"label-bottom minor horizontal dense"},{"name":"はるひ野","line":"多摩線","lat":35.61841,"lon":139.46498,"major":false,"dx":0,"dy":8,"displayClass":"label-bottom minor horizontal dense"},{"name":"小田急永山","line":"多摩線","lat":35.6298975,"lon":139.44813249999999,"major":false,"dx":8,"dy":-10,"displayClass":"label-top minor horizontal dense"}];
+
+/* ═══════════════════════════════════════════════
+   ★ 路線カラー設定（EMBEDDED_SECTIONSと対応）
+═══════════════════════════════════════════════ */
+const LINE_COLORS = {
+  '小田原線': '#e74c3c',
+  '江ノ島線':  '#2ecc71',
+  '多摩線':    '#f39c12'
+};
+
+/* ═══════════════════════════════════════════════
+   ★ ALL_STATIONS を EMBEDDED_STATIONS から構築
+═══════════════════════════════════════════════ */
+const ALL_STATIONS = EMBEDDED_STATIONS.map(s => ({
+  n:         s.name,
+  lat:       s.lat,
+  lng:       s.lon,
+  line:      s.line === '小田原線' ? 'odawara' : s.line === '江ノ島線' ? 'enoshima' : 'tama',
+  lineName:  s.line,
+  lineColor: LINE_COLORS[s.line] || '#4a90d9',
+  major:     s.major,
+  dx:        s.dx,
+  dy:        s.dy
+}));
+
+/* ═══════════════════════════════════════════════
+   ★ DATA STORE
+═══════════════════════════════════════════════ */
+const TODAY = new Date();
+const TODAY_STR = TODAY.toISOString().slice(0, 10);
+
+let D = JSON.parse(localStorage.getItem('pronote2') || 'null') || {
+  uiTheme:'dark', legendVisible:true,
+  projects: [
+    {id:1,name:'○○ビル新築工事',client:'㈱東京デベロップメント',status:'active',
+     start:'2026-01-10',end:'2026-09-30',manager:'田中 一郎',station:'新宿',
+     tags:['建築','RC造'],note:'地下1階・地上12階。',lat:35.6895,lng:139.6917,
+     phases:[{label:'仮設工事',done:true,date:'2026-02-01'},{label:'基礎工事',done:true,date:'2026-03-15'},
+             {label:'躯体工事',done:false,date:'2026-07-31'},{label:'仕上げ工事',done:false,date:'2026-09-30'}],
+     progress:42},
+    {id:2,name:'△△橋梁補修工事',client:'国土交通省',status:'planning',
+     start:'2026-05-01',end:'2026-11-30',manager:'鈴木 花子',station:'本厚木',
+     tags:['土木','橋梁'],note:'交通規制要。',lat:35.4416,lng:139.3594,
+     phases:[{label:'仮設工事',done:false,date:'2026-05-15'},{label:'補修工事',done:false,date:'2026-11-30'}],
+     progress:5},
+    {id:3,name:'□□工場屋根改修',client:'㈱川崎製作所',status:'urgent',
+     start:'2026-04-01',end:'2026-04-30',manager:'佐藤 次郎',station:'登戸',
+     tags:['改修','屋根'],note:'雨漏り対応。4月末完工必須。',lat:35.6051,lng:139.5729,
+     phases:[{label:'足場架設',done:true,date:'2026-04-05'},{label:'防水シート張り',done:false,date:'2026-04-20'},{label:'足場解体',done:false,date:'2026-04-30'}],
+     progress:65}
+  ],
+  events: [
+    {id:1,title:'○○ビル現場定例会議',date:TODAY_STR,time:'10:00',endTime:'11:00',type:'meet',color:'#4a90d9',place:'新宿現場事務所',url:'',spiderUrl:'',note:'',lat:null,lng:null,projId:1},
+    {id:2,title:'工事書類提出締切',date:TODAY_STR,time:'17:00',endTime:'',type:'dead',color:'#e74c3c',place:'',url:'',spiderUrl:'',note:'安全書類一式',lat:null,lng:null,projId:1},
+    {id:3,title:'家族旅行',date:'2026-04-29',time:'09:00',endTime:'',type:'priv',color:'#2ecc71',place:'',url:'https://maps.google.com',spiderUrl:'',note:'GW旅行',lat:null,lng:null,projId:null}
+  ],
+  pinMarkers:[], favorites:[],
+  nextProjId:4, nextEvId:4, nextPinId:1, nextFavId:1
+};
+
+
+function normalizeData() {
+  D.uiTheme = D.uiTheme || localStorage.getItem('pronote2_ui_theme') || 'dark';
+  D.legendVisible = D.legendVisible !== false;
+  D.projects = (D.projects || []).map(p => ({tags:[], phases:[], ...p}));
+  D.events = (D.events || []).map(ev => ({spiderUrl:'', endTime:'', url:'', note:'', lat:null, lng:null, projId:null, ...ev}));
+  D.favorites = D.favorites || [];
+  D.pinMarkers = D.pinMarkers || [];
+  D.nextProjId = Math.max(D.nextProjId || 1, ...D.projects.map(p => (p.id || 0) + 1), 1);
+  D.nextEvId   = Math.max(D.nextEvId   || 1, ...D.events.map(e => (e.id || 0) + 1), 1);
+  D.nextFavId  = Math.max(D.nextFavId  || 1, ...D.favorites.map(f => (f.id || 0) + 1), 1);
+  D.nextPinId  = Math.max(D.nextPinId  || 1, 1);
+}
+normalizeData();
+themeMode = D.uiTheme || themeMode;
+legendVisible = D.legendVisible !== false;
+
+function formatEventTimeRange(ev) {
+  if(!ev) return '終日';
+  const s = ev.time || '';
+  const e = ev.endTime || '';
+  if(s && e) return `${s}-${e}`;
+  if(s) return s;
+  if(e) return `〜${e}`;
+  return '終日';
+}
+
+function save() { scheduleSync(); }
+
+/* ═══════════════════════════════════════════════
+   ★ MAP
+═══════════════════════════════════════════════ */
+let map, tileLayer, satLabelLayer;
+let addPinMode=false, favPinMode=false, mapPickMode=false;
+let pendingPin=null, pendingFav=null;
+
+let projectGeocodeTimer=null;
+const PRIVATE_TITLE_STAMPS = [
+  {icon:'🏠',label:'自宅'},{icon:'🛒',label:'買い物'},{icon:'🍽️',label:'食事'},{icon:'☕',label:'カフェ'},
+  {icon:'🏥',label:'病院'},{icon:'💊',label:'薬局'},{icon:'🎉',label:'イベント'},{icon:'🎬',label:'映画'},
+  {icon:'✈️',label:'旅行'},{icon:'🚗',label:'移動'},{icon:'🏃',label:'運動'},{icon:'📚',label:'勉強'},
+  {icon:'🧹',label:'家事'},{icon:'👨‍👩‍👧',label:'家族'},{icon:'🐶',label:'ペット'},{icon:'💡',label:'用事'}
+];
+
+const projMarkers={}, evPlaceMarkers={}, favMarkers={};
+const geocodeCache = {};
+
+const TILES = {
+  dark:      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+};
+const TILE_ATTR = {
+  dark:      '&copy; OpenStreetMap contributors &copy; CARTO',
+  satellite: 'Tiles &copy; Esri'
+};
+
+function initMap() {
+  map = L.map('map', {center:DEFAULT_MAP_CENTER, zoom:DEFAULT_MAP_ZOOM, zoomControl:true, tap:true, tapTolerance:20, preferCanvas:true, maxZoom:19});
+  tileLayer = L.tileLayer(TILES.dark, {attribution:TILE_ATTR.dark, maxZoom:19, subdomains:'abcd', crossOrigin:'anonymous'}).addTo(map);
+  satLabelLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    {attribution:'', maxZoom:19, opacity:.7, crossOrigin:'anonymous'}
+  );
+  applyDarkFilter(true);
+  setLegendVisible(legendVisible);
+  map.on('click', e => {
+    if (mapPickMode) { handleMapPick(e.latlng); return; }
+    if (favPinMode) {
+      pendingFav = {lat:e.latlng.lat, lng:e.latlng.lng};
+      document.getElementById('favLat').textContent = e.latlng.lat.toFixed(6);
+      document.getElementById('favLng').textContent = e.latlng.lng.toFixed(6);
+      toggleFavPin(false); openModal('favModal'); return;
+    }
+    if (addPinMode) {
+      pendingPin = {lat:e.latlng.lat, lng:e.latlng.lng};
+      document.getElementById('pinLat').textContent = e.latlng.lat.toFixed(6);
+      document.getElementById('pinLng').textContent = e.latlng.lng.toFixed(6);
+      document.getElementById('pinEvDate').value = TODAY_STR;
+      toggleAddPin(false); openModal('pinModal'); return;
+    }
+  });
+  drawLines();
+  drawStations();
+  D.projects.forEach(p => addProjMarker(p));
+  D.events.forEach(ev => { if (ev.lat && ev.lng) addEvPlaceMarker(ev); });
+  D.favorites.forEach(f => addFavMarker(f));
+  window.addEventListener('resize', () => { setTimeout(() => { if(map) map.invalidateSize({animate:false}); }, 150); });
+  setTimeout(() => locateMe(false), 600);
+}
+
+function maskSecret(v){ return !v ? '—' : (v.length <= 10 ? v : `${v.slice(0,6)}••••${v.slice(-6)}`); }
+function renderSettingsState(){
+  const bin=document.getElementById('settingsBinId');
+  const key=document.getElementById('settingsBinKey');
+  const isLight=(D.uiTheme || themeMode) === 'light';
+  const legendOn=D.legendVisible !== false;
+  if(bin) bin.textContent = JSONBIN_BIN;
+  if(key) key.textContent = maskSecret(JSONBIN_KEY);
+  document.body.classList.toggle('light-theme', isLight);
+  document.body.classList.toggle('light-ui', isLight);
+  const uiToggle=document.getElementById('uiThemeToggle');
+  const legendToggle=document.getElementById('legendToggle');
+  if(uiToggle) uiToggle.checked = isLight;
+  if(legendToggle) legendToggle.checked = legendOn;
+}
+function setThemeMode(mode, persist=false){
+  themeMode = mode === 'light' ? 'light' : 'dark';
+  D.uiTheme = themeMode;
+  localStorage.setItem('pronote2Theme', themeMode);
+  localStorage.setItem('pronote2_ui_theme', themeMode);
+  renderSettingsState();
+  if(persist) save();
+}
+function setLegendVisible(on, persist=false){
+  legendVisible = !!on;
+  D.legendVisible = legendVisible;
+  localStorage.setItem('pronote2Legend', legendVisible ? '1' : '0');
+  const el=document.getElementById('mapLegend');
+  if(el) el.classList.toggle('hidden', !legendVisible);
+  renderSettingsState();
+  if(persist) save();
+}
+function stripPrivateStamp(title=''){ return String(title).replace(/^(🔒|🏠|🚗|🏥|🍽️|🎉|✈️|🛒|💤|🧸|🎓|🏃|💼)\s*/u,'').trim(); }
+function detectPrivateStamp(title=''){ return PRIVATE_STAMPS.find(s => s && String(title).startsWith(s)) || ''; }
+function buildPrivateTitle(rawTitle, type, stamp){ const base = stripPrivateStamp(rawTitle); return type === 'priv' && stamp ? `${stamp} ${base}`.trim() : base; }
+function onEvTypeChange(type){ const grp=document.getElementById('evStampGroup'); if(grp) grp.style.display = type === 'priv' ? 'block' : 'none'; }
+function formatTimeRange(start,end){ if(start && end) return `${start}〜${end}`; if(start) return start; if(end) return `〜${end}`; return '終日'; }
+function flyToCoords(lat,lng,zoom=15){ if(map && lat!=null && lng!=null){ map.flyTo([lat,lng], zoom, {duration:1}); } }
+function stationByName(name){ return ALL_STATIONS.find(s => s.n === name) || null; }
+function findStationFromText(text=''){ const q=String(text).trim(); if(!q) return null; return ALL_STATIONS.find(s => q.includes(s.n) || s.n.includes(q)) || null; }
+async function geocodeAddress(query){
+  const q=String(query||'').trim(); if(!q) return null;
+  if(geocodeCache[q]) return geocodeCache[q];
+  const st = findStationFromText(q);
+  if(st){ geocodeCache[q] = {lat:st.lat,lng:st.lng,label:`${st.n}駅`}; return geocodeCache[q]; }
+  try{
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ja&q=${encodeURIComponent(q)}`);
+    if(!res.ok) throw new Error('geocode failed');
+    const rows = await res.json();
+    if(rows && rows[0]){
+      geocodeCache[q] = {lat:parseFloat(rows[0].lat), lng:parseFloat(rows[0].lon), label:rows[0].display_name || q};
+      return geocodeCache[q];
+    }
+  }catch(err){ console.warn('geocode error', err); }
+  return null;
+}
+function clearEventPickedCoords(){
+  const btn=document.getElementById('evMapPickBtn');
+  document.getElementById('evPickedCoords').textContent='';
+  btn.classList.remove('active'); delete btn.dataset.lat; delete btn.dataset.lng;
+}
+function setEventPickedCoords(lat,lng,label=''){
+  const btn=document.getElementById('evMapPickBtn');
+  btn.dataset.lat = lat; btn.dataset.lng = lng; btn.classList.add('active');
+  document.getElementById('evPickedCoords').textContent=`緯度:${Number(lat).toFixed(6)} 経度:${Number(lng).toFixed(6)}${label?` ／ ${label}`:''}`;
+}
+async function handleEventPlaceInput(value, silent=true){
+  const q = String(value||'').trim();
+  if(!q){ clearEventPickedCoords(); return null; }
+  const res = await geocodeAddress(q);
+  if(res){ setEventPickedCoords(res.lat, res.lng, res.label || q); return res; }
+  if(!silent) alert('場所を地図上で特定できませんでした。駅名または住所を見直してください。');
+  return null;
+}
+function findEventTarget(ev){
+  if(ev.lat!=null && ev.lng!=null) return {lat:ev.lat,lng:ev.lng, zoom:15, popup:'event'};
+  const st = findStationFromText(ev.place||'');
+  if(st) return {lat:st.lat,lng:st.lng, zoom:14, station:st};
+  if(ev.projId!=null){
+    const proj = D.projects.find(p=>p.id===ev.projId);
+    if(proj){
+      if(proj.lat!=null && proj.lng!=null) return {lat:proj.lat,lng:proj.lng, zoom:14, popup:'project', projId:proj.id};
+      if(proj.station){ const pst = stationByName(proj.station); if(pst) return {lat:pst.lat,lng:pst.lng, zoom:14, station:pst}; }
+    }
+  }
+  return null;
+}
+function focusEventOnMap(id){
+  const ev = D.events.find(e=>e.id===id); if(!ev) return;
+  const target = findEventTarget(ev); if(!target) return;
+  flyToCoords(target.lat,target.lng,target.zoom||15);
+  if(target.popup==='event'){ setTimeout(()=>{ if(evPlaceMarkers[id]) evPlaceMarkers[id].openPopup(); }, 950); }
+  else if(target.popup==='project'){ setTimeout(()=>{ if(projMarkers[target.projId]) projMarkers[target.projId].openPopup(); }, 950); }
+  else if(target.station){ setTimeout(()=>showStationPopup(target.station), 950); }
+}
+function focusEventThenOpen(id){ focusEventOnMap(id); openEventModal(id); }
+function focusProjectThenOpen(id){ flyToProject(id); openProjectModal(id); }
+function showCurrentLocation(lat,lng,accuracy){
+  currentLocation = {lat,lng,accuracy};
+  if(currentLocationMarker) map.removeLayer(currentLocationMarker);
+  if(currentAccuracyCircle) map.removeLayer(currentAccuracyCircle);
+  currentLocationMarker = L.circleMarker([lat,lng], {radius:7,color:'#fff',weight:2,fillColor:'#1e90ff',fillOpacity:1}).addTo(map).bindPopup('現在地');
+  if(accuracy){ currentAccuracyCircle = L.circle([lat,lng], {radius:accuracy,color:'#1e90ff',weight:1,fillColor:'#1e90ff',fillOpacity:.12}).addTo(map); }
+}
+function requestCurrentLocation(fly=false){
+  if(!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(pos=>{
+    showCurrentLocation(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy || 0);
+    if(fly) flyToCoords(pos.coords.latitude, pos.coords.longitude, 15);
+  }, err=>console.warn('geolocation error', err), {enableHighAccuracy:true, timeout:10000, maximumAge:120000});
+}
+function goToCurrentLocation(){ if(currentLocation) flyToCoords(currentLocation.lat, currentLocation.lng, 15); else requestCurrentLocation(true); }
+function resetMapView(){
+  map.closePopup();
+  document.getElementById('stSearchInput').value=''; hideStDropdown();
+  if(mapPickTempMarker){ map.removeLayer(mapPickTempMarker); mapPickTempMarker=null; }
+  map.setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, {animate:true});
+}
+
+function applyDarkFilter(on) {
+  const p = document.querySelector('.leaflet-tile-pane');
+  if (p) p.classList.toggle('dark-mode', on);
+}
+
+
+function setAddressHint(msg, state='idle') {
+  const el = document.getElementById('pAddressHint');
+  if(!el) return;
+  el.textContent = msg;
+  el.style.color = state==='error' ? 'var(--red)' : state==='ok' ? 'var(--green)' : state==='busy' ? 'var(--cyan)' : 'var(--t3)';
+  el.style.borderColor = state==='error' ? 'var(--red)' : state==='ok' ? 'var(--green)' : state==='busy' ? 'var(--cyan)' : 'var(--bd)';
+}
+function updateCurrentLocationMarker(lat, lng, accuracy) {
+  const icon = L.divIcon({className:'', html:'<div style="width:14px;height:14px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 3px rgba(59,130,246,.28)"></div>', iconSize:[14,14], iconAnchor:[7,7]});
+  if(currentLocationMarker) map.removeLayer(currentLocationMarker);
+  if(currentAccuracyCircle) map.removeLayer(currentAccuracyCircle);
+  currentLocationMarker = L.marker([lat,lng], {icon}).addTo(map).bindPopup('現在地');
+  currentAccuracyCircle = L.circle([lat,lng], {radius:Math.max(accuracy||0, 20), color:'#3b82f6', weight:1, fillColor:'#60a5fa', fillOpacity:.12}).addTo(map);
+}
+function locateMe(shouldFly=true) {
+  if(!navigator.geolocation){ alert('この端末では位置情報を利用できません。'); return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    const {latitude, longitude, accuracy} = pos.coords;
+    currentLocation = {lat:latitude, lng:longitude, accuracy};
+    updateCurrentLocationMarker(latitude, longitude, accuracy);
+    if(shouldFly) map.flyTo([latitude, longitude], Math.max(map.getZoom(), 15), {duration:.8});
+  }, () => {
+    if(shouldFly) alert('位置情報の取得が許可されていないため、現在地を表示できませんでした。');
+  }, {enableHighAccuracy:true, timeout:8000, maximumAge:60000});
+}
+function resetMapView() {
+  map.closePopup();
+  hideStDropdown();
+  if(mapPickMode){ mapPickMode=false; map.getContainer().style.cursor=''; }
+  if(addPinMode) toggleAddPin(false);
+  if(favPinMode) toggleFavPin(false);
+  if(mapOverlayVisible) toggleMapOverlay();
+  if(mapPickTempMarker){ map.removeLayer(mapPickTempMarker); mapPickTempMarker=null; }
+  fitAll();
+  if((!D.projects || !D.projects.length) && (!D.favorites || !D.favorites.length)) map.flyTo([35.52,139.46],10,{duration:.8});
+}
+function findStationByText(text) {
+  if(!text) return null;
+  const t = text.trim();
+  return ALL_STATIONS.find(s => t.includes(s.n)) || ALL_STATIONS.find(s => s.n.includes(t));
+}
+function focusEventOnMap(id, openEditor=true) {
+  const ev = D.events.find(e=>e.id===id);
+  if(!ev) return;
+  let moved = false;
+  if(ev.lat && ev.lng){
+    map.flyTo([ev.lat, ev.lng], 15, {duration:.9});
+    moved = true;
+    setTimeout(()=>{ if(evPlaceMarkers[id]) evPlaceMarkers[id].openPopup(); }, 950);
+  } else if(ev.projId){
+    const proj = D.projects.find(p=>p.id===ev.projId);
+    if(proj && proj.lat && proj.lng){ flyToProject(proj.id); moved = true; }
+    else if(proj && proj.station){ const st = ALL_STATIONS.find(s=>s.n===proj.station); if(st){ flyToStation(st.n); moved = true; } }
+  }
+  if(!moved && ev.place){
+    const st = findStationByText(ev.place);
+    if(st){ flyToStation(st.n); moved = true; }
+  }
+  if(openEditor){ setTimeout(()=>openEventModal(id), moved ? 250 : 0); }
+}
+async function geocodeProjectAddress(address, {fly=false}={}) {
+  const q = (address || '').trim();
+  if(!q){
+    delete document.getElementById('pAddress').dataset.lat;
+    delete document.getElementById('pAddress').dataset.lng;
+    setAddressHint('住所を入力すると地図上のピン候補を自動取得します。');
+    return null;
+  }
+  setAddressHint('住所から地図位置を検索しています…', 'busy');
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=jp&q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    if(!Array.isArray(data) || !data.length) throw new Error('not found');
+    const hit = data[0];
+    const lat = parseFloat(hit.lat), lng = parseFloat(hit.lon);
+    const addr = document.getElementById('pAddress');
+    addr.dataset.lat = String(lat);
+    addr.dataset.lng = String(lng);
+    setAddressHint(`候補位置を取得しました: ${lat.toFixed(5)}, ${lng.toFixed(5)}`, 'ok');
+    if(fly){ map.flyTo([lat, lng], 15, {duration:.8}); }
+    return {lat, lng};
+  } catch (e) {
+    setAddressHint('位置を取得できませんでした。住所の表記を少し詳しくして再入力してください。', 'error');
+    return null;
+  }
+}
+function queueProjectGeocode(address) {
+  clearTimeout(projectGeocodeTimer);
+  projectGeocodeTimer = setTimeout(() => geocodeProjectAddress(address), 700);
+}
+function renderPrivateStampPicker() {
+  const grid = document.getElementById('privStampGrid');
+  if(!grid) return;
+  grid.innerHTML = PRIVATE_TITLE_STAMPS.map(st => `<button type="button" class="stamp-chip" data-stamp="${st.icon}" onclick="applyPrivateStamp('${st.icon.replace("'", "\\'")}')">${st.icon} ${st.label}</button>`).join('');
+}
+function refreshPrivateStampState() {
+  const wrap = document.getElementById('privStampWrap');
+  const type = document.getElementById('evType');
+  if(!wrap || !type) return;
+  wrap.style.display = type.value === 'priv' ? 'block' : 'none';
+}
+function applyPrivateStamp(icon) {
+  const input = document.getElementById('evTitle');
+  if(!input) return;
+  const title = input.value.trim();
+  const next = title.replace(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}]|\uFE0F|\u200D)+\s*/u, '');
+  input.value = `${icon} ${next}`.trim();
+  document.querySelectorAll('#privStampGrid .stamp-chip').forEach(ch => ch.classList.toggle('active', ch.dataset.stamp === icon));
+}
+function openSettingsModal() {
+  renderSettingsState();
+  refreshJsonData();
+  openModal('settingsModal');
+}
+function toggleUiTheme(isLight) {
+  setThemeMode(isLight ? 'light' : 'dark', true);
+}
+function toggleLegendVisibility(show) {
+  setLegendVisible(show, true);
+}
+function refreshJsonData() {
+  const pre = document.getElementById('jsonDataView');
+  const meta = document.getElementById('jsonDataMeta');
+  if(!pre || !meta) return;
+  meta.textContent = `案件 ${D.projects.length}件 / 予定 ${D.events.length}件 / お気に入り ${D.favorites.length}件`;
+  pre.textContent = JSON.stringify({uiTheme:D.uiTheme, legendVisible:D.legendVisible, projects:D.projects, events:D.events, favorites:D.favorites}, null, 2);
+}
+function applyUserSettings() {
+  themeMode = D.uiTheme || themeMode;
+  legendVisible = D.legendVisible !== false;
+  const legend = document.getElementById('mapLegend');
+  if(legend) legend.classList.toggle('hidden', !legendVisible);
+  renderSettingsState();
+}
+
+
+function switchMap(type, btn) {
+  document.querySelectorAll('.tb-btn-group .tb-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  map.removeLayer(tileLayer);
+  if (map.hasLayer(satLabelLayer)) map.removeLayer(satLabelLayer);
+  tileLayer = L.tileLayer(TILES[type], {attribution:TILE_ATTR[type], maxZoom:19, subdomains:type==='dark'?'abcd':'', crossOrigin:'anonymous'}).addTo(map);
+  if (type === 'satellite') satLabelLayer.addTo(map);
+  applyDarkFilter(type === 'dark');
+}
+
+/* ★ 修正済み drawLines() — EMBEDDED_SECTIONS を使用 */
+function drawLines() {
+  EMBEDDED_SECTIONS.forEach(section => {
+    const color = LINE_COLORS[section.line] || '#4a90d9';
+    L.polyline(section.coords, {color, weight:3, opacity:.85}).addTo(map);
+  });
+}
+
+/* ★ 修正済み drawStations() — EMBEDDED_STATIONS を使用 */
+function drawStations() {
+  EMBEDDED_STATIONS.forEach(s => {
+    const color = LINE_COLORS[s.line] || '#4a90d9';
+    const size  = s.major ? 9 : 6;
+    const icon  = L.divIcon({
+      className: '',
+      html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:1.5px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.6)"></div>`,
+      iconSize:   [size, size],
+      iconAnchor: [size/2, size/2]
+    });
+    const stObj = ALL_STATIONS.find(x => x.n === s.name) || {n:s.name, lat:s.lat, lng:s.lon, lineName:s.line, lineColor:color};
+    const m = L.marker([s.lat, s.lon], {icon}).addTo(map);
+    m.bindTooltip(s.name, {permanent:true, direction:'top', offset:[0,-size/2-2], className:'st-label'});
+    m.on('click', () => showStationPopup(stObj));
+  });
+}
+
+const ST_COLORS  = {active:'#2ecc71', planning:'#4a90d9', urgent:'#e74c3c', hold:'#f39c12', done:'#666'};
+const ST_LABELS  = {active:'施工中', planning:'計画中', urgent:'緊急', hold:'中断', done:'完了'};
+
+function showStationPopup(s) {
+  const related = D.projects.filter(p => p.station === s.n);
+  const projSection = related.length === 0
+    ? `<div style="font-size:10px;color:var(--t3);padding:4px 0">この駅の案件はありません</div>`
+    : related.map(p => `
+        <div class="st-proj-item" onclick="editProjectById(${p.id})">
+          <div class="st-proj-dot" style="background:${ST_COLORS[p.status]||'#4a90d9'}"></div>
+          <div class="st-proj-name">${p.name}</div>
+          <span class="st-proj-badge" style="background:${ST_COLORS[p.status]||'#4a90d9'}22;color:${ST_COLORS[p.status]||'#4a90d9'}">${ST_LABELS[p.status]||''}</span>
+        </div>`).join('');
+  L.popup({maxWidth:260})
+    .setLatLng([s.lat, s.lng])
+    .setContent(`
+      <div class="pu-title">${s.n}駅</div>
+      <div class="pu-line" style="color:${s.lineColor}">● ${s.lineName}</div>
+      <div class="pu-row"><i class="fas fa-map-marker-alt" style="color:var(--t3)"></i>${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</div>
+      <div class="pu-divider">関連工事案件（${related.length}件）</div>
+      ${projSection}
+      <div style="margin-top:6px">
+        <button class="pu-btn" onclick="openProjectModal(null,'${s.n}')"><i class="fas fa-plus"></i> 案件追加</button>
+        <button class="pu-btn" onclick="window.open('https://maps.google.com/?q=${s.lat},${s.lng}','_blank')" style="background:var(--bg4);color:var(--t1)"><i class="fas fa-map"></i> Googleマップ</button>
+      </div>`)
+    .openOn(map);
+}
+
+function addProjMarker(p) {
+  if (!p.lat || !p.lng) return;
+  const c = ST_COLORS[p.status] || '#4a90d9';
+  const icon = L.divIcon({className:'', html:`<div style="width:13px;height:13px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)"></div>`, iconSize:[13,13], iconAnchor:[6,6]});
+  const m = L.marker([p.lat, p.lng], {icon}).addTo(map).bindPopup(buildProjPopup(p), {maxWidth:230});
+  projMarkers[p.id] = m;
+}
+
+function buildProjPopup(p) {
+  const c = ST_COLORS[p.status] || '#4a90d9';
+  const dl = p.end ? Math.ceil((new Date(p.end) - new Date(TODAY_STR)) / 86400000) : null;
+  const dlStr = dl != null ? (dl < 0 ? `<span style="color:var(--red)">期限超過${Math.abs(dl)}日</span>` : `残${dl}日`) : '—';
+  return `<div class="pu-title">${p.name}</div>
+    <div class="pu-row"><i class="fas fa-building" style="color:var(--t3)"></i>${p.client||'—'}</div>
+    <div class="pu-row"><i class="fas fa-user" style="color:var(--t3)"></i>${p.manager||'—'}</div>
+    <div class="pu-row"><i class="fas fa-calendar" style="color:var(--t3)"></i>${p.start||'—'} ～ ${p.end||'—'}</div>
+    <div class="pu-row"><i class="fas fa-clock" style="color:var(--t3)"></i>${dlStr}</div>
+    <div style="margin-top:5px;display:flex;gap:5px;align-items:center">
+      <span class="pbadge" style="background:${c}22;color:${c}">${ST_LABELS[p.status]||''}</span>
+      <span style="font-size:10px;color:var(--t3)">進捗 ${p.progress||0}%</span>
+    </div>
+    <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">
+      <button class="pu-btn" onclick="editProjectById(${p.id})"><i class="fas fa-edit"></i> 編集</button>
+      <button class="pu-btn" onclick="window.open('https://maps.google.com/?q=${p.lat},${p.lng}','_blank')" style="background:var(--bg4);color:var(--t1)"><i class="fas fa-map"></i> GM</button>
+      ${p.autodeskUrl?`<button class="pu-btn" onclick="window.open('${p.autodeskUrl}','_blank')" style="background:var(--bg4);color:var(--t1)"><i class="fas fa-up-right-from-square"></i> Autodesk</button>`:''}
+      ${p.spiderUrl?`<button class="pu-btn" onclick="window.open('${p.spiderUrl}','_blank')" style="background:var(--bg4);color:var(--t1)"><i class="fas fa-spider"></i> SPIDER+</button>`:''}
+    </div>`;
+}
+
+function refreshProjMarker(p) {
+  if (projMarkers[p.id]) { map.removeLayer(projMarkers[p.id]); delete projMarkers[p.id]; }
+  addProjMarker(p);
+}
+
+function addEvPlaceMarker(ev) {
+  if (!ev.lat || !ev.lng) return;
+  const icon = L.divIcon({className:'', html:`<div style="width:10px;height:10px;border-radius:50%;background:${ev.color||'#9b59b6'};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)"></div>`, iconSize:[10,10], iconAnchor:[5,5]});
+  const m = L.marker([ev.lat, ev.lng], {icon}).addTo(map)
+    .bindPopup(`<div class="pu-title">${ev.title}</div>
+      <div class="pu-row">${ev.place||''}</div>
+      <div class="pu-row">${ev.date||''} ${formatEventTimeRange(ev)}</div>${ev.spiderUrl?`<div class="pu-row"><a href="${ev.spiderUrl}" target="_blank" rel="noopener">SPIDER+</a></div>`:''}
+      <div style="margin-top:6px">
+        <button class="pu-btn" onclick="window.open('https://maps.google.com/?q=${ev.lat},${ev.lng}','_blank')" style="background:var(--bg4);color:var(--t1)"><i class="fas fa-map"></i> GM</button>
+        <button class="pu-btn" onclick="focusEventThenOpen(${ev.id})"><i class="fas fa-edit"></i> 編集</button>
+      </div>`);
+  evPlaceMarkers[ev.id] = m;
+}
+
+function refreshEvPlaceMarker(ev) {
+  if (evPlaceMarkers[ev.id]) { map.removeLayer(evPlaceMarkers[ev.id]); delete evPlaceMarkers[ev.id]; }
+  if (ev.lat && ev.lng) addEvPlaceMarker(ev);
+}
+
+function addFavMarker(f) {
+  const icon = L.divIcon({className:'', html:`<div style="font-size:22px;line-height:1">${f.icon||'⭐'}</div>`, iconSize:[28,28], iconAnchor:[14,14]});
+  const m = L.marker([f.lat, f.lng], {icon}).addTo(map)
+    .bindPopup(`<div class="pu-title">${f.icon||'⭐'} ${f.name}</div>
+      <div class="pu-row">${f.addr||''}</div>
+      <div style="margin-top:6px">
+        <button class="pu-btn" onclick="window.open('https://maps.google.com/?q=${f.lat},${f.lng}','_blank')" style="background:var(--bg4);color:var(--t1)"><i class="fas fa-map"></i> GM</button>
+        <button class="pu-btn" style="background:var(--red)" onclick="delFav(${f.id})"><i class="fas fa-trash"></i></button>
+      </div>`);
+  favMarkers[f.id] = m;
+}
+
+function delFav(id) {
+  if (favMarkers[id]) { map.removeLayer(favMarkers[id]); delete favMarkers[id]; }
+  D.favorites = D.favorites.filter(f => f.id !== id);
+  save(); renderFavs();
+}
+
+let mapPickTempMarker = null;
+function handleMapPick(latlng) {
+  if (mapPickTempMarker) map.removeLayer(mapPickTempMarker);
+  const icon = L.divIcon({className:'', html:`<div style="width:12px;height:12px;border-radius:50%;background:var(--cyan);border:2px solid #fff"></div>`, iconSize:[12,12], iconAnchor:[6,6]});
+  mapPickTempMarker = L.marker([latlng.lat, latlng.lng], {icon}).addTo(map);
+  document.getElementById('evPickedCoords').textContent = `緯度:${latlng.lat.toFixed(6)} 経度:${latlng.lng.toFixed(6)}`;
+  document.getElementById('evMapPickBtn').classList.add('active');
+  document.getElementById('evMapPickBtn').dataset.lat = latlng.lat;
+  document.getElementById('evMapPickBtn').dataset.lng = latlng.lng;
+  mapPickMode = false; map.getContainer().style.cursor = '';
+  openModal('evModal');
+}
+
+function startMapPick() { closeModal('evModal'); mapPickMode = true; map.getContainer().style.cursor = 'crosshair'; }
+function toggleAddPin(force) {
+  addPinMode = (force != null) ? force : !addPinMode;
+  document.getElementById('btnAddPin').classList.toggle('pin-active', addPinMode);
+  map.getContainer().style.cursor = addPinMode ? 'crosshair' : '';
+}
+function cancelPin() { addPinMode=false; document.getElementById('btnAddPin').classList.remove('pin-active'); map.getContainer().style.cursor=''; }
+function toggleFavPin(force) {
+  favPinMode = (force != null) ? force : !favPinMode;
+  document.getElementById('btnFavPin').classList.toggle('active', favPinMode);
+  map.getContainer().style.cursor = favPinMode ? 'crosshair' : '';
+}
+function cancelFav() { favPinMode=false; document.getElementById('btnFavPin').classList.remove('active'); map.getContainer().style.cursor=''; }
+function fitAll() {
+  const pts = [...D.projects.filter(p=>p.lat&&p.lng).map(p=>[p.lat,p.lng]), ...D.favorites.map(f=>[f.lat,f.lng])];
+  if (pts.length) map.fitBounds(pts, {padding:[40,40]});
+}
+
+/* ═══════════════════════════════════════════════
+   ★ 駅名検索
+═══════════════════════════════════════════════ */
+function onStSearchFocus() { const v=document.getElementById('stSearchInput').value; onStSearch(v); positionDropdown(); }
+function onStSearch(q) {
+  positionDropdown();
+  const dd = document.getElementById('stDropdown');
+  if (!q.trim()) { dd.classList.remove('show'); dd.innerHTML=''; return; }
+  const results = ALL_STATIONS.filter(s => s.n.includes(q)).slice(0, 12);
+  if (!results.length) { dd.innerHTML=`<div class="st-drop-item">見つかりません</div>`; dd.classList.add('show'); return; }
+  dd.innerHTML = results.map(s => `
+    <div class="st-drop-item" onclick="flyToStation('${s.n}')">
+      <div class="st-drop-line" style="background:${s.lineColor}"></div>
+      <span>${s.n}</span>
+      <span style="color:var(--t3);font-size:10px">${s.lineName}</span>
+    </div>`).join('');
+  dd.classList.add('show');
+}
+function positionDropdown() {
+  const inp = document.getElementById('stSearchInput');
+  const dd  = document.getElementById('stDropdown');
+  const rect = inp.getBoundingClientRect();
+  dd.style.top  = (rect.bottom+4) + 'px';
+  dd.style.left = rect.left + 'px';
+}
+function hideStDropdown() { document.getElementById('stDropdown').classList.remove('show'); }
+function flyToStation(name) {
+  const s = ALL_STATIONS.find(x => x.n === name); if (!s) return;
+  map.flyTo([s.lat, s.lng], 14, {duration:.8});
+  document.getElementById('stSearchInput').value = ''; hideStDropdown();
+  setTimeout(() => showStationPopup(s), 900);
+}
+
+/* ═══════════════════════════════════════════════
+   ★ カレンダー
+═══════════════════════════════════════════════ */
+let curYear=TODAY.getFullYear(), curMonth=TODAY.getMonth();
+let selDate=TODAY_STR, curView='month';
+let weekStartDate=new Date(TODAY);
+
+function ds(y,m,d) { return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function fmtDate(d) { const x=new Date(d); return `${x.getMonth()+1}月${x.getDate()}日（${'日月火水木金土'[x.getDay()]}）`; }
+
+function switchView(v, el) {
+  curView=v;
+  ['month','week','day'].forEach(n => { const e=document.getElementById('view-'+n); e.style.display='none'; e.classList.remove('active'); });
+  document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  if (v==='month') { document.getElementById('view-month').style.display='flex'; renderMonth(); }
+  else if (v==='week') { const el2=document.getElementById('view-week'); el2.style.display='flex'; el2.classList.add('active'); weekStartDate=getWeekStart(new Date(selDate)); renderWeek(); }
+  else { const el2=document.getElementById('view-day'); el2.style.display='flex'; el2.classList.add('active'); renderDayView(); }
+}
+function getWeekStart(d) { const r=new Date(d); r.setDate(r.getDate()-r.getDay()); return r; }
+function goToday() { selDate=TODAY_STR; curYear=TODAY.getFullYear(); curMonth=TODAY.getMonth(); weekStartDate=getWeekStart(TODAY); renderCalViews(); }
+function navCal(d) { curMonth+=d; if(curMonth>11){curMonth=0;curYear++;} if(curMonth<0){curMonth=11;curYear--;} renderMonth(); }
+function navWeek(d) { weekStartDate.setDate(weekStartDate.getDate()+d*7); renderWeek(); }
+function navDay(d) { const nd=new Date(selDate); nd.setDate(nd.getDate()+d); selDate=nd.toISOString().slice(0,10); renderDayView(); }
+
+function buildAllDotMap() {
+  const m={};
+  D.events.forEach(ev => { if(!m[ev.date])m[ev.date]=[]; m[ev.date].push({color:ev.color||'#4a90d9',type:'event',id:ev.id,title:ev.title}); });
+  D.projects.forEach(p => { const c=ST_COLORS[p.status]||'#4a90d9'; (p.phases||[]).forEach(ph => { if(ph.date){if(!m[ph.date])m[ph.date]=[]; m[ph.date].push({color:c,type:'phase',projId:p.id,projName:p.name,label:ph.label,done:ph.done}); } }); });
+  return m;
+}
+
+function renderMonth() {
+  const yr=curYear, mo=curMonth;
+  document.getElementById('calLabel').textContent = `${yr}年 ${mo+1}月`;
+  const first=new Date(yr,mo,1).getDay(); const days=new Date(yr,mo+1,0).getDate();
+  const dotMap=buildAllDotMap(); const grid=document.getElementById('calGrid'); grid.innerHTML='';
+  const prevD=new Date(yr,mo,0).getDate();
+  for(let i=first-1;i>=0;i--){ const d=prevD-i; appendDay(grid,d,ds(yr,mo===0?yr-1:yr,mo===0?11:mo-1,d),true,dotMap); }
+  for(let d=1;d<=days;d++) appendDay(grid,d,ds(yr,mo,d),false,dotMap);
+  let extra=0; const total=first+days; if(total%7!==0)extra=7-(total%7);
+  for(let d=1;d<=extra;d++) appendDay(grid,d,ds(mo>=11?yr+1:yr,mo+1>=12?0:mo+1,d),true,dotMap);
+  renderSchedList(selDate);
+}
+
+function appendDay(grid,d,dateStr,other,dotMap) {
+  const dow=new Date(dateStr).getDay();
+  const el=document.createElement('div');
+  el.className='cal-day'+(other?' other-month':'')+(dow===0?' sun':dow===6?' sat':'');
+  if(dateStr===TODAY_STR)el.classList.add('today');
+  if(dateStr===selDate)el.classList.add('selected');
+  const dots=dotMap[dateStr]||[];
+  let html=`<div class="day-num">${d}</div>`;
+  if(dots.length) html+=`<div class="day-dots">${dots.slice(0,3).map(dot=>`<div class="day-dot" style="background:${dot.color}"></div>`).join('')}</div>`;
+  el.innerHTML=html;
+  el.onclick=()=>{ selDate=dateStr; renderMonth(); };
+  grid.appendChild(el);
+}
+
+function renderSchedList(dateStr) {
+  const sec=document.getElementById('sched-list');
+  const dotMap=buildAllDotMap();
+  const nd=new Date(dateStr); nd.setDate(nd.getDate()+1); const nds=nd.toISOString().slice(0,10);
+  let html=`<div class="sched-dh">${fmtDate(dateStr)}</div>`;
+  const items=dotMap[dateStr]||[];
+  if(!items.length) html+=`<div style="font-size:10px;color:var(--t3);padding:6px 10px">予定はありません</div>`;
+  else items.forEach(item=>{html+=schedItemHtml(item);});
+  const nitems=dotMap[nds]||[];
+  if(nitems.length){ html+=`<div class="sched-dh">${fmtDate(nds)}</div>`; nitems.forEach(item=>{html+=schedItemHtml(item);}); }
+  sec.innerHTML=html;
+}
+
+function schedItemHtml(item) {
+  if(item.type==='event'){
+    const ev=D.events.find(e=>e.id===item.id); if(!ev)return'';
+    const icons={work:'fa-hard-hat',priv:'fa-user',meet:'fa-users',dead:'fa-exclamation-circle'};
+    return`<div class="sched-item" style="border-left-color:${ev.color||'#4a90d9'}" onclick="focusEventThenOpen(${ev.id})">
+      <i class="fas ${icons[ev.type]||'fa-calendar'} si-icon" style="color:${ev.color||'#4a90d9'}"></i>
+      <div class="si-body"><div class="si-title">${ev.title}${ev.place?` <span style="color:var(--t3)">@ ${ev.place}</span>`:''}</div>
+      <div class="si-time">${formatTimeRange(ev.time,ev.endTime)}</div></div></div>`;
+  } else {
+    const p=D.projects.find(x=>x.id===item.projId); if(!p)return'';
+    const c=ST_COLORS[p.status]||'#4a90d9';
+    return`<div class="sched-item" style="border-left-color:${c}" onclick="focusProjectThenOpen(${p.id})">
+      <i class="fas fa-tasks si-icon" style="color:${c}"></i>
+      <div class="si-body"><div class="si-title">${item.label}</div><div class="si-sub">${item.projName}</div></div>
+      <span class="si-badge" style="background:${c}22;color:${c}">${ST_LABELS[p.status]||''}</span></div>`;
+  }
+}
+
+function renderWeek() {
+  const start=weekStartDate; const end=new Date(start.getTime()+6*86400000);
+  document.getElementById('weekLabel').textContent=`${start.getMonth()+1}/${start.getDate()} 〜 ${end.getMonth()+1}/${end.getDate()}`;
+  const dotMap=buildAllDotMap(); let html='';
+  for(let i=0;i<7;i++){
+    const d=new Date(start.getTime()+i*86400000); const dow=d.getDay();
+    const dateStr=d.toISOString().slice(0,10);
+    const items=dotMap[dateStr]||[];
+    const isToday=dateStr===TODAY_STR;
+    html+=`<div class="week-row" onclick="pickWeekDay('${dateStr}')">
+      <div class="week-row-date" style="${isToday?'color:var(--cyan)':''}${dow===0?';color:#e88':''}${dow===6?';color:#88c':''}">
+        <span>${'日月火水木金土'[dow]}</span><span class="wday-num">${d.getDate()}</span>
+      </div>
+      <div class="week-row-events">
+        ${items.map(item=>{const color=item.color||'#4a90d9';const label=item.type==='event'?item.title:`[工程]${item.label}`;const onclick=item.type==='event'?`focusEventThenOpen(${item.id})`:`focusProjectThenOpen(${item.projId})`;
+          return`<div class="w-ev-item" style="border-left-color:${color}" onclick="event.stopPropagation();${onclick}">${label}</div>`;
+        }).join('')}
+        ${items.length===0?'<span style="color:var(--t3);font-size:10px">—</span>':''}
+      </div>
+    </div>`;
+  }
+  document.getElementById('weekGrid').innerHTML=html;
+}
+
+function pickWeekDay(dateStr){
+  selDate=dateStr; const d=new Date(dateStr); curYear=d.getFullYear(); curMonth=d.getMonth();
+  document.querySelectorAll('.view-tab').forEach((t,i)=>t.classList.toggle('active',i===2));
+  switchView('day',document.querySelectorAll('.view-tab')[2]);
+}
+
+function renderDayView() {
+  document.getElementById('dayLabel').textContent=fmtDate(selDate);
+  const dotMap=buildAllDotMap();
+  const items=(dotMap[selDate]||[]).sort((a,b)=>{
+    const ta=a.type==='event'?(D.events.find(e=>e.id===a.id)||{}).time||'':'';
+    const tb=b.type==='event'?(D.events.find(e=>e.id===b.id)||{}).time||'':'';
+    return ta.localeCompare(tb);
+  });
+  const hours=Array.from({length:17},(_,i)=>i+6);
+  const noTime=items.filter(it=>it.type!=='event'||!(D.events.find(e=>e.id===it.id)||{}).time);
+  let html='';
+  if(noTime.length){
+    html+=`<div style="padding:4px 8px;border-bottom:1px solid var(--bd)">${noTime.map(it=>{
+      const c=it.color||'#4a90d9';const lbl=it.type==='event'?it.title:`[工程] ${it.label} — ${it.projName||''}`;
+      const onclick=it.type==='event'?`focusEventThenOpen(${it.id})`:`focusProjectThenOpen(${it.projId})`;
+      return`<div class="w-ev-item" style="border-left-color:${c}" onclick="${onclick}">${lbl}<span style="color:var(--t3);font-size:9px;margin-left:4px">終日</span></div>`;
+    }).join('')}</div>`;
+  }
+  hours.forEach(h=>{
+    const hstr=String(h).padStart(2,'0')+':00';
+    const hItems=items.filter(it=>{if(it.type!=='event')return false;const ev=D.events.find(e=>e.id===it.id);return ev&&(ev.time||'').startsWith(String(h).padStart(2,'0'));});
+    html+=`<div style="display:flex;border-bottom:1px solid var(--bd);min-height:28px">
+      <div style="width:44px;padding:4px 6px;font-size:9px;color:var(--t3);flex-shrink:0;border-right:1px solid var(--bd)">${hstr}</div>
+      <div style="flex:1;padding:2px 6px">${hItems.map(it=>{const ev=D.events.find(e=>e.id===it.id);if(!ev)return'';
+        return`<div class="w-ev-item" style="border-left-color:${ev.color||'#4a90d9'}" onclick="focusEventThenOpen(${ev.id})">${ev.title}<span style="color:var(--t3);font-size:9px;margin-left:4px">${formatTimeRange(ev.time,ev.endTime)==='終日'?'':formatTimeRange(ev.time,ev.endTime)}</span></div>`;
+      }).join('')}</div>
+    </div>`;
+  });
+  html+=`<button class="add-sched-btn" onclick="openEventModal(null)" style="margin:6px 8px;width:calc(100% - 16px)"><i class="fas fa-plus"></i> この日に予定追加</button>`;
+  document.getElementById('dayGrid').innerHTML=html;
+}
+
+function renderCalViews() { if(curView==='month')renderMonth();else if(curView==='week')renderWeek();else renderDayView(); }
+
+/* ═══════════════════════════════════════════════
+   ★ 本日の予定
+═══════════════════════════════════════════════ */
+function renderTodaySchedule() {
+  const label=document.getElementById('todayDateLabel');
+  const list=document.getElementById('todaySchedList');
+  const d=new Date(TODAY_STR);
+  if(label)label.textContent=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
+  const todayEvs=D.events.filter(ev=>ev.date===TODAY_STR).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  const todayPhases=[];
+  D.projects.forEach(p=>{(p.phases||[]).forEach(ph=>{if(ph.date===TODAY_STR)todayPhases.push({proj:p,phase:ph});});});
+  if(!todayEvs.length&&!todayPhases.length){list.innerHTML=`<div style="font-size:10px;color:var(--t3);padding:4px 0">本日の予定はありません</div>`;return;}
+  let html='';
+  todayEvs.forEach(ev=>{
+    const c=ev.color||'#4a90d9'; const proj=ev.projId?D.projects.find(p=>p.id===ev.projId):null;
+    html+=`<div class="today-ev-row" onclick="focusEventThenOpen(${ev.id})">
+      <div class="today-ev-dot" style="background:${c}"></div>
+      <div class="today-ev-body">
+        <div class="today-ev-title">${ev.title}</div>
+        <div class="today-ev-meta">${formatTimeRange(ev.time,ev.endTime)}${proj?` ／ ${proj.name}`:''}</div>
+      </div></div>`;
+  });
+  todayPhases.forEach(({proj,phase})=>{
+    const c=ST_COLORS[proj.status]||'#4a90d9';
+    html+=`<div class="today-ev-row" onclick="focusProjectThenOpen(${proj.id})">
+      <div class="today-ev-dot" style="background:${c}"></div>
+      <div class="today-ev-body">
+        <div class="today-ev-title">[工程] ${phase.label}</div>
+        <div class="today-ev-meta">${proj.name}</div>
+      </div></div>`;
+  });
+  list.innerHTML=html;
+}
+
+/* ═══════════════════════════════════════════════
+   ★ マップ日次オーバーレイ
+═══════════════════════════════════════════════ */
+let mdoDate=TODAY_STR, mapOverlayVisible=false;
+function toggleMapOverlay() {
+  mapOverlayVisible=!mapOverlayVisible;
+  document.getElementById('mapDayOverlay').classList.toggle('hidden',!mapOverlayVisible);
+  document.getElementById('btnMapOverlay').classList.toggle('active',mapOverlayVisible);
+  if(mapOverlayVisible){mdoDate=TODAY_STR;renderMdo();}
+}
+function mdoNavDay(d){const nd=new Date(mdoDate);nd.setDate(nd.getDate()+d);mdoDate=nd.toISOString().slice(0,10);renderMdo();}
+function openEvModalForMdo(){selDate=mdoDate;openEventModal(null);}
+function renderMdo(){
+  const d=new Date(mdoDate);const dow='日月火水木金土'[d.getDay()];const isToday=mdoDate===TODAY_STR;
+  document.getElementById('mdoDateLbl').textContent=`${d.getMonth()+1}/${d.getDate()}（${dow}）${isToday?'🔴':''}`;
+  const evs=D.events.filter(ev=>ev.date===mdoDate).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  const activeProjs=D.projects.filter(p=>p.start&&p.end&&mdoDate>=p.start&&mdoDate<=p.end);
+  const dayPhases=[];D.projects.forEach(p=>{(p.phases||[]).forEach(ph=>{if(ph.date===mdoDate)dayPhases.push({proj:p,phase:ph});});});
+  let html='';
+  if(evs.length||dayPhases.length){
+    html+=`<div class="mdo-sec-title">予定（${evs.length+dayPhases.length}件）</div>`;
+    const combined=[
+      ...evs.map(ev=>({sortKey:ev.time||'99:99',html:`<div class="mdo-ev-row" onclick="focusEventThenOpen(${ev.id})"><div class="mdo-ev-dot" style="background:${ev.color||'#4a90d9'}"></div><div class="mdo-ev-body"><div class="mdo-ev-title">${ev.title}</div><div class="mdo-ev-meta">${formatTimeRange(ev.time,ev.endTime)}${ev.projId?` ／ ${(D.projects.find(p=>p.id===ev.projId)||{}).name||''}`:' ／ プライベート'}</div></div></div>`})),
+      ...dayPhases.map(({proj,phase})=>({sortKey:'00:00',html:`<div class="mdo-proj-row" onclick="focusProjectThenOpen(${proj.id})"><div class="mdo-proj-dot" style="background:${ST_COLORS[proj.status]||'#4a90d9'}"></div><div class="mdo-proj-name">${phase.label}</div><span style="font-size:9px;color:var(--t3)">${proj.name}${phase.done?' ✅':''}</span></div>`}))
+    ].sort((a,b)=>a.sortKey.localeCompare(b.sortKey));
+    combined.forEach(item=>{html+=item.html;});
+  } else {
+    html+=`<div class="mdo-sec-title">予定</div><div class="mdo-empty">予定はありません</div>`;
+  }
+  if(activeProjs.length){
+    html+=`<div class="mdo-sec-title" style="margin-top:8px">工期中の案件（${activeProjs.length}件）</div>`;
+    activeProjs.forEach(p=>{const c=ST_COLORS[p.status]||'#4a90d9';const dl=p.end?Math.ceil((new Date(p.end)-new Date(mdoDate))/86400000):null;
+      html+=`<div class="mdo-proj-row" onclick="openProjectModal(${p.id})"><div class="mdo-proj-dot" style="background:${c}"></div><div class="mdo-proj-name">${p.name}</div><span style="font-size:9px;color:var(--t3)">${dl!=null?`残${dl}日`:'—'}</span></div>`;
+    });
+  }
+  if(D.favorites.length){
+    html+=`<div class="mdo-sec-title" style="margin-top:8px">登録地点</div>`;
+    D.favorites.slice(0,3).forEach(f=>{html+=`<div class="mdo-proj-row" onclick="map.flyTo([${f.lat},${f.lng}],15)"><span style="font-size:14px">${f.icon||'⭐'}</span><div class="mdo-proj-name">${f.name}</div><span style="font-size:9px;color:var(--t3)">${f.addr||`${f.lat.toFixed(3)}, ${f.lng.toFixed(3)}`}</span></div>`;});
+  }
+  document.getElementById('mdoBody').innerHTML=html||'<div class="mdo-empty">データなし</div>';
+}
+
+/* ═══════════════════════════════════════════════
+   ★ 案件モーダル内カレンダー
+═══════════════════════════════════════════════ */
+let pmCalYear=TODAY.getFullYear(),pmCalMonth=TODAY.getMonth();
+let pmCalSelDate=TODAY_STR,pmCalView='month';
+let pmCalWeekStart=new Date(TODAY);
+let pmCalProjId=null;
+
+function initProjModalCal(projId){
+  pmCalProjId=projId;pmCalYear=TODAY.getFullYear();pmCalMonth=TODAY.getMonth();
+  pmCalSelDate=TODAY_STR;pmCalView='month';pmCalWeekStart=getWeekStart(TODAY);
+  document.querySelectorAll('.pmcal-vtab').forEach((t,i)=>t.classList.toggle('active',i===0));renderPmCal();
+}
+function pmCalNav(d){
+  if(pmCalView==='month'){pmCalMonth+=d;if(pmCalMonth>11){pmCalMonth=0;pmCalYear++;}if(pmCalMonth<0){pmCalMonth=11;pmCalYear--;}}
+  else if(pmCalView==='week'){pmCalWeekStart.setDate(pmCalWeekStart.getDate()+d*7);}
+  else{const nd=new Date(pmCalSelDate);nd.setDate(nd.getDate()+d);pmCalSelDate=nd.toISOString().slice(0,10);}
+  renderPmCal();
+}
+function pmCalSwitchView(v,el){
+  pmCalView=v;document.querySelectorAll('.pmcal-vtab').forEach(t=>t.classList.remove('active'));el.classList.add('active');
+  if(v==='week')pmCalWeekStart=getWeekStart(new Date(pmCalSelDate));renderPmCal();
+}
+function buildPmCalDotMap(){
+  const m={};
+  D.events.filter(ev=>ev.projId===pmCalProjId).forEach(ev=>{if(!m[ev.date])m[ev.date]=[];m[ev.date].push({type:'event',ev});});
+  D.events.filter(ev=>ev.projId===null||ev.projId===undefined).forEach(ev=>{if(!m[ev.date])m[ev.date]=[];m[ev.date].push({type:'priv',ev});});
+  const p=D.projects.find(x=>x.id===pmCalProjId);
+  if(p)(p.phases||[]).forEach(ph=>{if(ph.date){if(!m[ph.date])m[ph.date]=[];m[ph.date].push({type:'phase',ph,proj:p});}});
+  return m;
+}
+function renderPmCal(){
+  const dotMap=buildPmCalDotMap();let bodyHtml='',lbl='';
+  if(pmCalView==='month'){
+    const yr=pmCalYear,mo=pmCalMonth;lbl=`${yr}年${mo+1}月`;
+    const first=new Date(yr,mo,1).getDay();const days=new Date(yr,mo+1,0).getDate();
+    let grid=`<div class="pmcal-wh">${'日月火水木金土'.split('').map(d=>`<span>${d}</span>`).join('')}</div><div class="pmcal-grid">`;
+    for(let i=0;i<first;i++)grid+=`<div class="pmcal-day other-m"></div>`;
+    for(let d=1;d<=days;d++){
+      const dateStr=ds(yr,mo,d);const dots=dotMap[dateStr]||[];const isToday=dateStr===TODAY_STR;const isSel=dateStr===pmCalSelDate;
+      grid+=`<div class="pmcal-day${isToday?' today-p':''}${isSel?' sel-p':''}${dots.length?' has-ev':''}" onclick="pmCalSelectDate('${dateStr}')"><span class="pdn">${d}</span></div>`;
+    }
+    grid+='</div>';bodyHtml=grid;
+  } else if(pmCalView==='week'){
+    const start=pmCalWeekStart;const end=new Date(start.getTime()+6*86400000);
+    lbl=`${start.getMonth()+1}/${start.getDate()} 〜 ${end.getMonth()+1}/${end.getDate()}`;bodyHtml='';
+    for(let i=0;i<7;i++){
+      const d=new Date(start.getTime()+i*86400000);const dow=d.getDay();const dateStr=d.toISOString().slice(0,10);const items=dotMap[dateStr]||[];
+      bodyHtml+=`<div class="pmcal-week-row"><div class="pmcal-week-date">${'日月火水木金土'[dow]}<br>${d.getDate()}</div>
+        <div class="pmcal-week-events">${items.map(item=>{if(item.type==='event'||item.type==='priv'){const ev=item.ev;const isPriv=item.type==='priv';const c=isPriv?(ev.color||'#9b59b6'):(ev.color||'#4a90d9');return`<div class="pmcal-ev-chip" style="border-left-color:${c}">${ev.title}${ev.time||''}</div>`;}else{const c=ST_COLORS[item.proj.status]||'#4a90d9';return`<div class="pmcal-ev-chip" style="border-left-color:${c}">[工程]${item.ph.label}</div>`;}}).join('')}</div>
+      </div>`;
+    }
+  } else {
+    const d=new Date(pmCalSelDate);lbl=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
+    const items=dotMap[pmCalSelDate]||[];const hours=Array.from({length:17},(_,i)=>i+6);bodyHtml='';
+    const allDay=items.filter(it=>it.type==='phase'||(it.type!=='phase'&&!it.ev.time));
+    if(allDay.length){bodyHtml+=`<div style="padding:2px 4px;border-bottom:1px solid var(--bd)">${allDay.map(it=>{if(it.type==='phase'){const c=ST_COLORS[it.proj.status]||'#4a90d9';return`<div class="pmcal-ev-chip" style="border-left-color:${c}">${it.ph.label}</div>`;}const isPriv=it.type==='priv';const c=isPriv?(it.ev.color||'#9b59b6'):(it.ev.color||'#4a90d9');return`<div class="pmcal-ev-chip" style="border-left-color:${c}">${it.ev.title}</div>`;}).join('')}</div>`;}
+    hours.forEach(h=>{const hstr=String(h).padStart(2,'0')+':00';const hItems=items.filter(it=>it.type!=='phase'&&(it.ev.time||'').startsWith(String(h).padStart(2,'0')));bodyHtml+=`<div style="display:flex;border-bottom:1px solid var(--bd);min-height:22px"><div style="width:36px;font-size:9px;color:var(--t3);padding:2px;flex-shrink:0;border-right:1px solid var(--bd)">${hstr}</div><div style="flex:1;padding:1px 4px">${hItems.map(it=>{const ev=it.ev;const isPriv=it.type==='priv';const c=isPriv?(ev.color||'#9b59b6'):(ev.color||'#4a90d9');return`<div class="pmcal-ev-chip" style="border-left-color:${c}">${ev.title}</div>`;}).join('')}</div></div>`;});
+  }
+  document.getElementById('pmCalLabel').textContent=lbl;document.getElementById('pmCalBody').innerHTML=bodyHtml;renderPmCalEvList();
+}
+function pmCalSelectDate(dateStr){pmCalSelDate=dateStr;if(pmCalView==='month')renderPmCal();else renderPmCalEvList();}
+function renderPmCalEvList(){
+  const dotMap=buildPmCalDotMap();const items=dotMap[pmCalSelDate]||[];const d=new Date(pmCalSelDate);
+  let html=`<div style="font-size:10px;font-weight:700;color:var(--cyan);padding:4px 0 6px">${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）の予定</div>`;
+  if(!items.length){html+=`<div style="font-size:10px;color:var(--t3)">予定はありません</div>`;document.getElementById('pmCalEvList').innerHTML=html;return;}
+  items.forEach(item=>{
+    if(item.type==='event'||item.type==='priv'){const ev=item.ev;const isPriv=item.type==='priv';const c=isPriv?(ev.color||'#9b59b6'):(ev.color||'#4a90d9');
+      html+=`<div class="pmcal-ev-card" onclick="focusEventThenOpen(${ev.id})"><div class="pmcal-ev-bar" style="background:${c}"></div><div class="pmcal-ev-info"><div class="pmcal-ev-title">${ev.title}</div><div class="pmcal-ev-time">${formatTimeRange(ev.time,ev.endTime)}${isPriv?' ／ プライベート':''}</div></div></div>`;
+    } else {const c=ST_COLORS[item.proj.status]||'#4a90d9';
+      html+=`<div class="pmcal-ev-card" onclick="focusProjectThenOpen(${item.proj.id})"><div class="pmcal-ev-bar" style="background:${c}"></div><div class="pmcal-ev-info"><div class="pmcal-ev-title">${item.ph.label}</div><div class="pmcal-ev-time">${item.ph.done?'✅ 完了':'未完了'}</div></div></div>`;
+    }
+  });
+  document.getElementById('pmCalEvList').innerHTML=html;
+}
+function openEvModalFromProjCal(){openEvModalFromProjCalDate(pmCalSelDate||TODAY_STR);}
+function openEvModalFromProjCalDate(dateStr){
+  pmCalSelDate=dateStr;editEvId=null;evColor='#4a90d9';
+  document.getElementById('evModalTitle').textContent='案件予定を追加';
+  document.getElementById('evPickedCoords').textContent='';document.getElementById('evMapPickBtn').classList.remove('active');
+  delete document.getElementById('evMapPickBtn').dataset.lat;delete document.getElementById('evMapPickBtn').dataset.lng;
+  ['evTitle','evTime','evEndTime','evPlace','evUrl','evNote'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('evDate').value=dateStr;document.getElementById('evType').value='work';
+  document.getElementById('evDelBtn').style.display='none';
+  document.querySelectorAll('.swatch').forEach(s=>s.classList.toggle('sel',s.dataset.c===evColor));
+  document.getElementById('evProjGroup').style.display='block';
+  const sel=document.getElementById('evProjId');
+  sel.innerHTML=`<option value="">— なし —</option>`+D.projects.map(p=>`<option value="${p.id}"${p.id===pmCalProjId?' selected':''}>${p.name}</option>`).join('');
+  openModal('evModal');
+}
+
+/* ═══════════════════════════════════════════════
+   ★ イベント管理
+═══════════════════════════════════════════════ */
+let editEvId=null, evColor='#2ecc71';
+function openEventModal(id){
+  editEvId=id||null;evColor='#2ecc71';
+  clearEventPickedCoords();
+  document.getElementById('evProjGroup').style.display='none';
+  if(id){
+    const ev=D.events.find(e=>e.id===id);
+    document.getElementById('evModalTitle').textContent='予定を編集';
+    document.getElementById('evTitle').value=stripPrivateStamp(ev.title||'');document.getElementById('evDate').value=ev.date||'';
+    document.getElementById('evTime').value=ev.time||'';document.getElementById('evEndTime').value=ev.endTime||'';
+    document.getElementById('evType').value=ev.type||'priv';document.getElementById('evPlace').value=ev.place||'';
+    document.getElementById('evUrl').value=ev.url||'';document.getElementById('evSpiderUrl').value=ev.spiderUrl||'';document.getElementById('evNote').value=ev.note||'';
+    document.getElementById('evStamp').value=detectPrivateStamp(ev.title||'');
+    evColor=ev.color||'#2ecc71';
+    if(ev.lat&&ev.lng){ setEventPickedCoords(ev.lat,ev.lng); }
+    document.getElementById('evDelBtn').style.display='inline-flex';
+    if(ev.projId!=null){document.getElementById('evProjGroup').style.display='block';const sel=document.getElementById('evProjId');sel.innerHTML=`<option value="">— なし —</option>`+D.projects.map(p=>`<option value="${p.id}"${p.id===ev.projId?' selected':''}>${p.name}</option>`).join('');}
+    onEvTypeChange(ev.type||'priv');
+  } else {
+    document.getElementById('evModalTitle').textContent='予定を追加';
+    ['evTitle','evTime','evEndTime','evPlace','evUrl','evSpiderUrl','evNote'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('evDate').value=selDate||TODAY_STR;document.getElementById('evType').value='priv';
+    document.getElementById('evStamp').value='';
+    document.getElementById('evDelBtn').style.display='none';
+    onEvTypeChange('priv');
+  }
+  refreshPrivateStampState();
+  document.querySelectorAll('.swatch').forEach(s=>s.classList.toggle('sel',s.dataset.c===evColor));openModal('evModal');
+}
+function pickColor(el){evColor=el.dataset.c;document.querySelectorAll('.swatch').forEach(s=>s.classList.remove('sel'));el.classList.add('sel');}
+async function saveEvent(){
+  const rawTitle=document.getElementById('evTitle').value.trim();const date=document.getElementById('evDate').value;
+  if(!rawTitle||!date){alert('タイトルと日付は必須です');return;}
+  const btn=document.getElementById('evMapPickBtn');const projGrp=document.getElementById('evProjGroup');
+  const type=document.getElementById('evType').value;
+  const stamp=document.getElementById('evStamp').value;
+  const place=document.getElementById('evPlace').value.trim();
+  if(place && !(btn.dataset.lat && btn.dataset.lng)){
+    const located = await handleEventPlaceInput(place, true);
+    if(located){ btn.dataset.lat = located.lat; btn.dataset.lng = located.lng; }
+  }
+  const projIdVal=projGrp.style.display!=='none'?parseInt(document.getElementById('evProjId').value)||null:null;
+  const data={title:buildPrivateTitle(rawTitle,type,stamp),date,time:document.getElementById('evTime').value,endTime:document.getElementById('evEndTime').value,
+    type,place,
+    url:document.getElementById('evUrl').value.trim(),color:evColor,note:document.getElementById('evNote').value.trim(),
+    lat:btn.dataset.lat?parseFloat(btn.dataset.lat):null,lng:btn.dataset.lng?parseFloat(btn.dataset.lng):null,projId:projIdVal};
+  if(editEvId){data.id=editEvId;const idx=D.events.findIndex(e=>e.id===editEvId);D.events[idx]=data;refreshEvPlaceMarker(data);}
+  else{data.id=D.nextEvId++;D.events.push(data);if(data.lat&&data.lng)addEvPlaceMarker(data);}
+  if(mapPickTempMarker){map.removeLayer(mapPickTempMarker);mapPickTempMarker=null;}
+  save();renderCalViews();renderTodaySchedule();
+  if(mapOverlayVisible)renderMdo();
+  if(pmCalProjId!=null&&document.getElementById('projModal').classList.contains('open'))renderPmCal();
+  closeModal('evModal');
+}
+function delEvent(){
+  if(!editEvId||!confirm('削除しますか？'))return;
+  if(evPlaceMarkers[editEvId]){map.removeLayer(evPlaceMarkers[editEvId]);delete evPlaceMarkers[editEvId];}
+  D.events=D.events.filter(e=>e.id!==editEvId);save();renderCalViews();renderTodaySchedule();
+  if(mapOverlayVisible)renderMdo();
+  if(pmCalProjId!=null&&document.getElementById('projModal').classList.contains('open'))renderPmCal();
+  closeModal('evModal');
+}
+
+/* ═══════════════════════════════════════════════
+   ★ PIN ENTRY
+═══════════════════════════════════════════════ */
+function onPinTypeChange(v){
+  document.getElementById('pinProjFields').style.display=v==='project'?'block':'none';
+  document.getElementById('pinEvFields').style.display=v==='event'?'block':'none';
+}
+function savePinEntry(){
+  if(!pendingPin){closeModal('pinModal');return;}
+  const type=document.getElementById('pinType').value;
+  if(type==='project'){
+    const name=document.getElementById('pinPName').value.trim();if(!name){alert('案件名を入力してください');return;}
+    const p={id:D.nextProjId++,name,client:document.getElementById('pinClient').value.trim(),
+      status:document.getElementById('pinStatus').value,start:document.getElementById('pinStart').value,
+      end:document.getElementById('pinEnd').value,manager:document.getElementById('pinManager').value.trim(),
+      note:document.getElementById('pinNote').value.trim(),lat:pendingPin.lat,lng:pendingPin.lng,
+      tags:[],phases:[],progress:0,station:null};
+    D.projects.push(p);addProjMarker(p);save();renderProjects();renderTodaySchedule();
+  } else {
+    const title=document.getElementById('pinEvTitle').value.trim();const date=document.getElementById('pinEvDate').value;
+    if(!title||!date){alert('タイトルと日付は必須です');return;}
+    const ev={id:D.nextEvId++,title,date,time:document.getElementById('pinEvTime').value,
+      type:document.getElementById('pinEvType').value,note:document.getElementById('pinEvNote').value.trim(),
+      color:'#9b59b6',place:'',url:'',endTime:'',lat:pendingPin.lat,lng:pendingPin.lng,projId:null};
+    D.events.push(ev);addEvPlaceMarker(ev);save();renderCalViews();renderTodaySchedule();
+  }
+  pendingPin=null;closeModal('pinModal');
+}
+
+/* ═══════════════════════════════════════════════
+   ★ FAVORITES
+═══════════════════════════════════════════════ */
+let selFavIcon='🏠';
+function pickFavIcon(el){
+  selFavIcon=el.dataset.icon;
+  document.querySelectorAll('#favModal .swatch').forEach(s=>s.classList.remove('sel'));
+  el.classList.add('sel');
+}
+function saveFav(){
+  if(!pendingFav)return;
+  const name=document.getElementById('favName').value.trim();
+  if(!name){alert('名前を入力してください');return;}
+  const f={id:D.nextFavId++,name,addr:document.getElementById('favAddr').value.trim(),icon:selFavIcon,lat:pendingFav.lat,lng:pendingFav.lng};
+  D.favorites.push(f);addFavMarker(f);save();renderFavs();closeModal('favModal');pendingFav=null;
+  if(mapOverlayVisible)renderMdo();
+}
+function renderFavs(){
+  const list=document.getElementById('favList');
+  if(!D.favorites.length){list.innerHTML=`<div style="font-size:10px;color:var(--t3);padding:8px 0">お気に入りはありません</div>`;return;}
+  list.innerHTML=D.favorites.map(f=>`
+    <div class="fav-card" onclick="map.flyTo([${f.lat},${f.lng}],15)">
+      <div class="fav-icon" style="background:var(--bg4)">${f.icon||'⭐'}</div>
+      <div style="flex:1;min-width:0">
+        <div class="fav-name">${f.name}</div>
+        <div class="fav-addr">${f.addr||`${f.lat.toFixed(4)}, ${f.lng.toFixed(4)}`}</div>
+      </div>
+      <div style="display:flex;gap:4px">
+        <button class="pcard-btn" style="width:28px" onclick="event.stopPropagation();window.open('https://maps.google.com/?q=${f.lat},${f.lng}','_blank')">
+          <i class="fas fa-map"></i>
+        </button>
+        <button class="pcard-btn" style="width:28px;color:var(--red)" onclick="event.stopPropagation();delFav(${f.id})">
+          <i class="fas fa-trash"></i>
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   ★ PROJECT MODAL
+═══════════════════════════════════════════════ */
+let editProjId=null;
+function openProjectModal(id,stationPreset){
+  editProjId=id||null;pmCalProjId=id||null;
+  populateStationSelect('pStation',null);
+  const calSection=document.getElementById('projModalCalSection');
+  if(id){
+    const p=D.projects.find(x=>x.id===id);
+    document.getElementById('projModalTitle').textContent='案件を編集';
+    document.getElementById('pName').value=p.name||'';
+    document.getElementById('pClient').value=p.client||'';
+    document.getElementById('pStatus').value=p.status||'planning';
+    document.getElementById('pStart').value=p.start||'';
+    document.getElementById('pEnd').value=p.end||'';
+    document.getElementById('pAddress').value=p.address||'';
+    if(p.lat!=null&&p.lng!=null){document.getElementById('pAddress').dataset.lat=p.lat;document.getElementById('pAddress').dataset.lng=p.lng;setAddressHint(`登録済み位置: ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}`,'ok');} else {delete document.getElementById('pAddress').dataset.lat;delete document.getElementById('pAddress').dataset.lng;setAddressHint('住所を入力すると地図上のピン候補を自動取得します。');}
+    document.getElementById('pAutodeskUrl').value=p.autodeskUrl||'';
+    document.getElementById('pSpiderUrl').value=p.spiderUrl||'';
+    document.getElementById('pManager').value=p.manager||'';
+    document.getElementById('pTags').value=(p.tags||[]).join(', ');
+    document.getElementById('pNote').value=p.note||'';
+    populateStationSelect('pStation',p.station||null);
+    renderPhaseEditor(p.phases||[]);
+    document.getElementById('pDelBtn').style.display='inline-flex';
+    calSection.style.display='block';
+    initProjModalCal(id);
+  } else {
+    document.getElementById('projModalTitle').textContent='新規案件登録';
+    ['pName','pClient','pStart','pEnd','pAddress','pAutodeskUrl','pSpiderUrl','pManager','pTags','pNote'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('pStatus').value='planning';
+    if(stationPreset)populateStationSelect('pStation',stationPreset);
+    renderPhaseEditor([]);
+    document.getElementById('pDelBtn').style.display='none';
+    calSection.style.display='none';
+    pmCalProjId=null;
+  }
+  openModal('projModal');
+}
+function renderPhaseEditor(phases){
+  document.getElementById('phaseEditor').innerHTML=phases.map(ph=>`
+    <div class="pe-item">
+      <input type="text" value="${ph.label||''}" placeholder="フェーズ名">
+      <input type="date" value="${ph.date||''}">
+      <span class="pe-del" onclick="this.closest('.pe-item').remove()"><i class="fas fa-times"></i></span>
+    </div>`).join('');
+}
+function addPhaseRow(){
+  const c=document.getElementById('phaseEditor');
+  const div=document.createElement('div');
+  div.className='pe-item';
+  div.innerHTML=`<input type="text" placeholder="フェーズ名"><input type="date"><span class="pe-del" onclick="this.closest('.pe-item').remove()"><i class="fas fa-times"></i></span>`;
+  c.appendChild(div);
+}
+function collectPhases(){
+  return Array.from(document.getElementById('phaseEditor').querySelectorAll('.pe-item')).map(row=>{
+    const ins=row.querySelectorAll('input');
+    const label=ins[0].value.trim();
+    return label?{label,date:ins[1].value,done:false}:null;
+  }).filter(Boolean);
+}
+async function saveProject(){
+  const name=document.getElementById('pName').value.trim();
+  if(!name){alert('案件名を入力してください');return;}
+  const phases=collectPhases();
+  const data={name,client:document.getElementById('pClient').value.trim(),
+    status:document.getElementById('pStatus').value,
+    start:document.getElementById('pStart').value,
+    end:document.getElementById('pEnd').value,
+    address:document.getElementById('pAddress').value.trim(),
+    autodeskUrl:document.getElementById('pAutodeskUrl').value.trim(),
+    spiderUrl:document.getElementById('pSpiderUrl').value.trim(),
+    manager:document.getElementById('pManager').value.trim(),
+    station:document.getElementById('pStation').value||null,
+    tags:document.getElementById('pTags').value.split(',').map(t=>t.trim()).filter(Boolean),
+    note:document.getElementById('pNote').value.trim(),phases};
+  const addrField=document.getElementById('pAddress');
+  const geoLat=addrField.dataset.lat?parseFloat(addrField.dataset.lat):null;
+  const geoLng=addrField.dataset.lng?parseFloat(addrField.dataset.lng):null;
+  const donePh=phases.filter(ph=>ph.done).length;
+  const st=data.station ? ALL_STATIONS.find(s=>s.n===data.station) : null;
+  const geo = data.address ? await geocodeAddress(data.address) : null;
+  if(editProjId){
+    const idx=D.projects.findIndex(p=>p.id===editProjId);
+    const old=D.projects[idx];
+    data.id=editProjId;data.lat=geo?.lat ?? old.lat ?? (st ? st.lat + (Math.random()-.5)*.003 : null);data.lng=geo?.lng ?? old.lng ?? (st ? st.lng + (Math.random()-.5)*.003 : null);
+    data.progress=phases.length?Math.round(donePh/phases.length*100):old.progress;
+    D.projects[idx]=data;refreshProjMarker(data);
+  } else {
+    data.id=D.nextProjId++;data.progress=0;
+    if(geo){ data.lat=geo.lat; data.lng=geo.lng; }
+    else if(st){data.lat=st.lat+(Math.random()-.5)*.003;data.lng=st.lng+(Math.random()-.5)*.003;}
+    D.projects.push(data);addProjMarker(data);
+  }
+  save();renderProjects();renderTodaySchedule();
+  if(mapOverlayVisible)renderMdo();
+  closeModal('projModal');
+}
+function delProject(){
+  if(!editProjId||!confirm('削除しますか？'))return;
+  if(projMarkers[editProjId]){map.removeLayer(projMarkers[editProjId]);delete projMarkers[editProjId];}
+  D.projects=D.projects.filter(p=>p.id!==editProjId);
+  save();renderProjects();renderTodaySchedule();
+  if(mapOverlayVisible)renderMdo();
+  closeModal('projModal');
+}
+
+/* ═══════════════════════════════════════════════
+   ★ PROJECTS LIST
+═══════════════════════════════════════════════ */
+let projFilter='all', projSearch='';
+function populateStationSelect(id,selected){
+  const sel=document.getElementById(id);
+  sel.innerHTML='<option value="">— 選択 —</option>';
+  ALL_STATIONS.forEach(s=>{
+    const o=document.createElement('option');
+    o.value=s.n;o.textContent=s.n;
+    if(s.n===selected)o.selected=true;
+    sel.appendChild(o);
+  });
+}
+function renderProjects(){
+  let ps=D.projects;
+  if(projFilter!=='all')ps=ps.filter(p=>p.status===projFilter);
+  if(projSearch){const q=projSearch.toLowerCase();ps=ps.filter(p=>p.name.toLowerCase().includes(q)||(p.client||'').toLowerCase().includes(q));}
+  document.getElementById('projCount').textContent=`${ps.length}件`;
+  if(!ps.length){document.getElementById('projList').innerHTML=`<div style="font-size:11px;color:var(--t3);padding:12px;text-align:center">該当なし</div>`;return;}
+  document.getElementById('projList').innerHTML=ps.map(projCardHtml).join('');
+}
+function projCardHtml(p){
+  const c=ST_COLORS[p.status]||'#4a90d9';
+  const dl=p.end?Math.ceil((new Date(p.end)-new Date(TODAY_STR))/86400000):null;
+  const dlStr=dl!=null?(dl<0?`<span style="color:var(--red)">超過${Math.abs(dl)}日</span>`:`残${dl}日`):'—';
+  const tags=(p.tags||[]).map(t=>`<span class="ptag">${t}</span>`).join('');
+  const phases=p.phases||[];const donePh=phases.filter(ph=>ph.done).length;
+  return`<div class="pcard">
+    <div class="pcard-hd" onclick="togglePhases(${p.id})">
+      <div class="pcard-icon" style="background:${c}22"><i class="fas fa-hard-hat" style="color:${c}"></i></div>
+      <div class="pcard-info">
+        <div class="pcard-name">${p.name}</div>
+        <div class="pcard-client">${p.client||'—'} ／ ${p.manager||'—'}</div>
+      </div>
+      <span class="pbadge" style="background:${c}22;color:${c}">${ST_LABELS[p.status]||''}</span>
+    </div>
+    <div class="pcard-bd">
+      <div class="pmeta-row">
+        <div class="pmeta"><i class="fas fa-clock"></i><span>${dlStr}</span></div>
+        ${p.station?`<div class="pmeta"><i class="fas fa-train"></i><span>${p.station}</span></div>`:''}
+        <div class="pmeta"><i class="fas fa-tasks"></i><span>${donePh}/${phases.length}</span></div>
+      </div>
+      <div class="prog-wrap">
+        <div class="prog-label"><span>進捗</span><span>${p.progress||0}%</span></div>
+        <div class="prog-bg"><div class="prog-fill" style="width:${p.progress||0}%;background:${c}"></div></div>
+      </div>
+      ${tags?`<div class="ptags">${tags}</div>`:''}
+      <div class="pcard-actions">
+        <button class="pcard-btn" onclick="openProjectModal(${p.id})"><i class="fas fa-edit"></i> 編集</button>
+        <button class="pcard-btn" onclick="flyToProject(${p.id})"><i class="fas fa-map-marker-alt"></i> マップ</button>
+      </div>
+    </div>
+    <div class="phase-list" id="phases-${p.id}">
+      ${phases.map((ph,i)=>`
+        <div class="phase-item" onclick="togglePhaseCheck(${p.id},${i})">
+          <div class="phase-check${ph.done?' done':''}"></div>
+          <span class="phase-label${ph.done?' done':''}">${ph.label}</span>
+          <span class="phase-date">${ph.date||''}</span>
+        </div>`).join('')}
+      ${phases.length===0?'<div style="font-size:10px;color:var(--t3)">フェーズ未設定</div>':''}
+    </div>
+  </div>`;
+}
+function togglePhases(id){
+  const el=document.getElementById(`phases-${id}`);
+  if(el)el.classList.toggle('open');
+}
+function togglePhaseCheck(pid,idx){
+  const p=D.projects.find(x=>x.id===pid);if(!p||!p.phases)return;
+  p.phases[idx].done=!p.phases[idx].done;
+  const done=p.phases.filter(ph=>ph.done).length;
+  p.progress=p.phases.length?Math.round(done/p.phases.length*100):p.progress;
+  save();renderProjects();refreshProjMarker(p);renderTodaySchedule();
+  if(mapOverlayVisible)renderMdo();
+}
+function flyToProject(id){
+  const p=D.projects.find(x=>x.id===id);
+  if(p&&p.lat&&p.lng){map.flyTo([p.lat,p.lng],14,{duration:1});setTimeout(()=>{if(projMarkers[id])projMarkers[id].openPopup();},1100);}
+}
+function editProjectById(id){map.closePopup();openProjectModal(id);}
+function filterProjects(q){projSearch=q;renderProjects();}
+function setProjFilter(f,el){
+  projFilter=f;
+  document.querySelectorAll('#projFilters .chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderProjects();
+}
+
+/* ═══════════════════════════════════════════════
+   ★ MODALS
+═══════════════════════════════════════════════ */
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-ov').forEach(el=>{
+  el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('open');});
+});
+
+/* ═══════════════════════════════════════════════
+   ★ RIGHT TAB
+═══════════════════════════════════════════════ */
+function switchRTab(tab,el){
+  document.querySelectorAll('.rt').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════
+   ★ パネル収納
+═══════════════════════════════════════════════ */
+let leftCollapsed=false, rightCollapsed=false;
+function toggleDesktopPanel(side){
+  if(side==='left'){
+    leftCollapsed=!leftCollapsed;
+    document.getElementById('left-panel').classList.toggle('collapsed',leftCollapsed);
+    document.getElementById('leftToggleIcon').className=leftCollapsed?'fas fa-chevron-right':'fas fa-chevron-left';
+  } else {
+    rightCollapsed=!rightCollapsed;
+    document.getElementById('right-panel').classList.toggle('collapsed',rightCollapsed);
+    document.getElementById('rightToggleIcon').className=rightCollapsed?'fas fa-chevron-left':'fas fa-chevron-right';
+  }
+  setTimeout(()=>{if(map)map.invalidateSize({animate:false});},280);
+}
+function togglePanel(side){
+  const lw=document.getElementById('left-panel-wrap');
+  const rw=document.getElementById('right-panel-wrap');
+  const ov=document.getElementById('panelOverlay');
+  if(side==='left'){
+    lw.classList.toggle('open');rw.classList.remove('open');
+    ov.classList.toggle('show',lw.classList.contains('open'));
+  } else {
+    rw.classList.toggle('open');lw.classList.remove('open');
+    ov.classList.toggle('show',rw.classList.contains('open'));
+  }
+  setTimeout(()=>{if(map)map.invalidateSize({animate:false});},320);
+}
+function closeAllPanels(){
+  document.getElementById('left-panel-wrap').classList.remove('open');
+  document.getElementById('right-panel-wrap').classList.remove('open');
+  document.getElementById('panelOverlay').classList.remove('show');
+  setTimeout(()=>{if(map)map.invalidateSize({animate:false});},320);
+}
+
+/* ═══════════════════════════════════════════════
+   ★ INIT
+═══════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', async () => {
+  renderPrivateStampPicker();
+  applyUserSettings();
+  initMap();
+  renderSettingsState();
+  requestCurrentLocation(false);
+  document.getElementById('view-month').style.display='flex';
+  document.getElementById('view-week').style.display='none';
+  document.getElementById('view-day').style.display='none';
+  populateStationSelect('pStation',null);
+  const addr=document.getElementById('pAddress');
+  addr.addEventListener('input', e=>queueProjectGeocode(e.target.value));
+  addr.addEventListener('blur', e=>geocodeProjectAddress(e.target.value,{fly:true}));
+  document.getElementById('evType').addEventListener('change', refreshPrivateStampState);
+  renderMonth();renderProjects();renderFavs();renderTodaySchedule();
+
+  const ok = await loadFromCloud();
+  if(ok){
+    Object.values(projMarkers).forEach(m=>map.removeLayer(m));
+    Object.keys(projMarkers).forEach(k=>delete projMarkers[k]);
+    Object.values(evPlaceMarkers).forEach(m=>map.removeLayer(m));
+    Object.keys(evPlaceMarkers).forEach(k=>delete evPlaceMarkers[k]);
+    Object.values(favMarkers).forEach(m=>map.removeLayer(m));
+    Object.keys(favMarkers).forEach(k=>delete favMarkers[k]);
+    D.projects.forEach(p=>addProjMarker(p));
+    D.events.forEach(ev=>{if(ev.lat&&ev.lng)addEvPlaceMarker(ev);});
+    D.favorites.forEach(f=>addFavMarker(f));
+    applyUserSettings();
+    renderMonth();renderProjects();renderFavs();renderTodaySchedule();
+    refreshJsonData();
+  }
+
+  window.addEventListener('online',()=>{
+    setSyncStatus('syncing','再接続中…');
+    loadFromCloud().then(()=>renderMonth());
+  });
+  window.addEventListener('offline',()=>setSyncStatus('offline','オフライン'));
+  refreshPrivateStampState();
+  refreshJsonData();
+});
+</script>
+</body>
+</html>
